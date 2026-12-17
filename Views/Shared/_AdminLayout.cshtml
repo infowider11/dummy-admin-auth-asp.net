@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] - AdminAuthAsp</title>
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <style>
+        body {
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            background-color: #f8fafc;
+            font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+        }
+
+        .admin-wrapper {
+            display: flex;
+            flex: 1;
+        }
+
+        .admin-sidebar {
+            width: 240px;
+            background: #0f172a;
+            color: #e2e8f0;
+            flex-shrink: 0;
+            padding: 1.5rem 1rem;
+        }
+
+        .admin-sidebar .brand {
+            font-size: 1.15rem;
+            font-weight: 700;
+            color: #ffffff;
+            padding: 0 0.75rem 1.25rem;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+            margin-bottom: 1rem;
+        }
+
+        .admin-sidebar .nav-link {
+            color: #cbd5e1;
+            border-radius: 0.5rem;
+            padding: 0.6rem 0.75rem;
+            margin-bottom: 0.25rem;
+            font-weight: 500;
+        }
+
+        .admin-sidebar .nav-link:hover,
+        .admin-sidebar .nav-link.active {
+            background: #1e293b;
+            color: #ffffff;
+        }
+
+        .admin-main {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            min-width: 0;
+        }
+
+        .admin-header {
+            background: #ffffff;
+            border-bottom: 1px solid #e2e8f0;
+            padding: 0.85rem 1.5rem;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .admin-content {
+            flex: 1;
+            padding: 1.5rem;
+        }
+
+        .admin-footer {
+            background: #ffffff;
+            border-top: 1px solid #e2e8f0;
+            padding: 0.85rem 1.5rem;
+            color: #64748b;
+            font-size: 0.875rem;
+        }
+    </style>
+</head>
+<body>
+    <div class="admin-wrapper">
+        <!-- Sidebar -->
+        <aside class="admin-sidebar">
+            <div class="brand">AdminAuthAsp</div>
+            <nav class="nav flex-column">
+                <a class="nav-link active" href="/admin/dashboard">Dashboard</a>
+            </nav>
+        </aside>
+
+        <!-- Main Area -->
+        <div class="admin-main">
+            <!-- Header -->
+            <header class="admin-header">
+                <span class="fw-semibold text-secondary">@ViewData["Title"]</span>
+                <div class="d-flex align-items-center gap-3">
+                    <span class="text-muted small">Signed in as <strong>@User.Identity?.Name</strong></span>
+                    <form method="post" action="/admin/logout" class="m-0">
+                        @Html.AntiForgeryToken()
+                        <button type="submit" class="btn btn-outline-danger btn-sm">Logout</button>
+                    </form>
+                </div>
+            </header>
+
+            <!-- Page Content -->
+            <main class="admin-content">
+                @RenderBody()
+            </main>
+
+            <!-- Footer -->
+            <footer class="admin-footer">
+                &copy; @DateTime.Now.Year - AdminAuthAsp
+            </footer>
+        </div>
+    </div>
+
+    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

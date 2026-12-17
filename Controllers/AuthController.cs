@@ -1,5 +1,8 @@
+using System.Security.Claims;
 using AdminAuthAsp.Data;
 using AdminAuthAsp.Models;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -56,7 +59,34 @@ public class AuthController : Controller
             return View(model);
         }
 
-        ViewData["SuccessMessage"] = "Login successful! In the next phase, we will redirect to the dashboard page.";
-        return View(model);
+        var claims = new List<Claim>
+        {
+            new(ClaimTypes.NameIdentifier, admin.Id.ToString()),
+            new(ClaimTypes.Name, admin.UserName),
+            new(ClaimTypes.Email, admin.Email)
+        };
+
+        var identity = new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme);
+        var principal = new ClaimsPrincipal(identity);
+        var authProperties = new AuthenticationProperties
+        {
+            IsPersistent = model.RememberMe
+        };
+
+        await HttpContext.SignInAsync(
+            CookieAuthenticationDefaults.AuthenticationScheme,
+            principal,
+            authProperties);
+
+        return RedirectToAction("Index", "Dashboard");
+    }
+
+    // POST: /admin/logout
+    [HttpPost("admin/logout")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Logout()
+    {
+        await HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+        return RedirectToAction("Login", "Auth");
     }
 }
