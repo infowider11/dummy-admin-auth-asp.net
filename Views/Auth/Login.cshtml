@@ -1,3 +1,4 @@
+@model AdminAuthAsp.Models.LoginViewModel
 @{
     Layout = null;
     ViewData["Title"] = "Admin Login";
@@ -51,33 +52,39 @@
             <p class="text-muted small mb-0">Enter your administrator credentials to continue</p>
         </div>
 
-        <form method="post" action="/admin/login">
+        @if (ViewData["SuccessMessage"] is string successMessage)
+        {
+            <div class="alert alert-success" role="alert">
+                @successMessage
+            </div>
+        }
+
+        <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+
+        <form method="post" action="/admin/login" novalidate>
+            @Html.AntiForgeryToken()
             <div class="mb-3">
-                <label for="email" class="form-label fw-medium">Email address</label>
-                <input type="email"
+                <label asp-for="Email" class="form-label fw-medium">Email address</label>
+                <input asp-for="Email"
                        class="form-control form-control-lg"
-                       id="email"
-                       name="email"
                        placeholder="admin@company.com"
-                       autocomplete="username"
-                       required />
+                       autocomplete="username" />
+                <span asp-validation-for="Email" class="text-danger small"></span>
             </div>
 
             <div class="mb-3">
-                <label for="password" class="form-label fw-medium">Password</label>
-                <input type="password"
+                <label asp-for="Password" class="form-label fw-medium">Password</label>
+                <input asp-for="Password"
                        class="form-control form-control-lg"
-                       id="password"
-                       name="password"
                        placeholder="••••••••"
-                       autocomplete="current-password"
-                       required />
+                       autocomplete="current-password" />
+                <span asp-validation-for="Password" class="text-danger small"></span>
             </div>
 
             <div class="d-flex justify-content-between align-items-center mb-4">
                 <div class="form-check">
-                    <input class="form-check-input" type="checkbox" id="rememberMe" name="rememberMe" />
-                    <label class="form-check-label small text-muted" for="rememberMe">
+                    <input class="form-check-input" asp-for="RememberMe" />
+                    <label class="form-check-label small text-muted" asp-for="RememberMe">
                         Remember me
                     </label>
                 </div>
@@ -89,6 +96,8 @@
         </form>
     </div>
 
+    <script src="~/lib/jquery/dist/jquery.min.js"></script>
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    <partial name="_ValidationScriptsPartial" />
 </body>
 </html>
