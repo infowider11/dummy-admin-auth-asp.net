@@ -169,6 +169,13 @@ public class UserController : Controller
 
         user.FullName = model.FullName.Trim();
         user.ContactNumber = string.IsNullOrWhiteSpace(model.ContactNumber) ? null : model.ContactNumber.Trim();
+
+        if (!string.IsNullOrEmpty(model.NewPassword))
+        {
+            var hasher = new PasswordHasher<User>();
+            user.PasswordHash = hasher.HashPassword(user, model.NewPassword);
+        }
+
         user.UpdatedAt = DateTime.UtcNow;
 
         await _db.SaveChangesAsync();

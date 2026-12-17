@@ -18,4 +18,12 @@ public class ProfileViewModel
     public string? ExistingProfileImagePath { get; set; }
 
     public IFormFile? ProfileImage { get; set; }
+
+    [MinLength(5, ErrorMessage = "New password must be at least 5 characters.")]
+    [DataType(DataType.Password)]
+    public string? NewPassword { get; set; }
+
+    [DataType(DataType.Password)]
+    [Compare(nameof(NewPassword), ErrorMessage = "New passwords do not match.")]
+    public string? ConfirmNewPassword { get; set; }
 }
