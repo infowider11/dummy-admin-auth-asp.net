@@ -86,7 +86,8 @@
         <aside class="user-sidebar">
             <div class="brand">User Portal</div>
             <nav class="nav flex-column">
-                <a class="nav-link active" href="/dashboard">Dashboard</a>
+                <a class="nav-link @(ViewContext.RouteData.Values["action"]?.ToString() == "Dashboard" ? "active" : "")" href="/dashboard">Dashboard</a>
+                <a class="nav-link @(ViewContext.RouteData.Values["action"]?.ToString() == "Profile" ? "active" : "")" href="/profile">Profile</a>
             </nav>
         </aside>
 
@@ -96,7 +97,24 @@
             <header class="user-header">
                 <span class="fw-semibold text-secondary">@ViewData["Title"]</span>
                 <div class="d-flex align-items-center gap-3">
-                    <span class="text-muted small">Signed in as <strong>@User.Identity?.Name</strong></span>
+                    @{
+                        var profileImg = User.FindFirst("ProfileImage")?.Value;
+                        var userName = User.Identity?.Name ?? "User";
+                        var initial = string.IsNullOrWhiteSpace(userName) ? "U" : userName.Trim()[0].ToString().ToUpperInvariant();
+                    }
+                    <a href="/profile" class="d-flex align-items-center gap-2 text-decoration-none text-dark">
+                        @if (!string.IsNullOrWhiteSpace(profileImg))
+                        {
+                            <img src="@profileImg" alt="Profile" class="rounded-circle object-fit-cover" style="width: 34px; height: 34px;" />
+                        }
+                        else
+                        {
+                            <span class="rounded-circle bg-primary text-white d-inline-flex align-items-center justify-content-center fw-semibold" style="width: 34px; height: 34px; font-size: 0.85rem;">
+                                @initial
+                            </span>
+                        }
+                        <span class="small fw-medium">@userName</span>
+                    </a>
                     <form method="post" action="/logout" class="m-0">
                         @Html.AntiForgeryToken()
                         <button type="submit" class="btn btn-outline-danger btn-sm">Logout</button>

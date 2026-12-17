@@ -17,6 +17,12 @@ public class User
     [Required]
     public string PasswordHash { get; set; } = string.Empty;
 
+    [MaxLength(20)]
+    public string? ContactNumber { get; set; }
+
+    [MaxLength(255)]
+    public string? ProfileImagePath { get; set; }
+
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;

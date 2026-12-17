@@ -13,10 +13,12 @@ namespace AdminAuthAsp.Controllers;
 public class UserController : Controller
 {
     private readonly AppDbContext _db;
+    private readonly IWebHostEnvironment _env;
 
-    public UserController(AppDbContext db)
+    public UserController(AppDbContext db, IWebHostEnvironment env)
     {
         _db = db;
+        _env = env;
     }
 
     // GET: / and /login
@@ -60,7 +62,8 @@ public class UserController : Controller
             new(ClaimTypes.NameIdentifier, user.Id.ToString()),
             new(ClaimTypes.Name, user.FullName),
             new(ClaimTypes.Email, user.Email),
-            new(ClaimTypes.Role, "User")
+            new(ClaimTypes.Role, "User"),
+            new("ProfileImage", user.ProfileImagePath ?? string.Empty)
         };
 
         var identity = new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme);
@@ -85,6 +88,107 @@ public class UserController : Controller
     {
         ViewData["UserName"] = User.Identity?.Name ?? "User";
         return View();
+    }
+
+    // GET: /profile
+    [Authorize]
+    [HttpGet("profile")]
+    public async Task<IActionResult> Profile()
+    {
+        var userIdClaim = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (!int.TryParse(userIdClaim, out var userId))
+        {
+            return RedirectToAction("Login", "User");
+        }
+
+        var user = await _db.Users.FindAsync(userId);
+        if (user is null)
+        {
+            return RedirectToAction("Login", "User");
+        }
+
+        var model = new ProfileViewModel
+        {
+            FullName = user.FullName,
+            Email = user.Email,
+            ContactNumber = user.ContactNumber,
+            ExistingProfileImagePath = user.ProfileImagePath
+        };
+
+        return View(model);
+    }
+
+    // POST: /profile
+    [Authorize]
+    [HttpPost("profile")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Profile(ProfileViewModel model)
+    {
+        var userIdClaim = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (!int.TryParse(userIdClaim, out var userId))
+        {
+            return RedirectToAction("Login", "User");
+        }
+
+        var user = await _db.Users.FindAsync(userId);
+        if (user is null)
+        {
+            return RedirectToAction("Login", "User");
+        }
+
+        model.Email = user.Email;
+        model.ExistingProfileImagePath = user.ProfileImagePath;
+
+        if (!ModelState.IsValid)
+        {
+            return View(model);
+        }
+
+        if (model.ProfileImage is not null && model.ProfileImage.Length > 0)
+        {
+            var allowedExtensions = new[] { ".jpg", ".jpeg", ".png", ".webp" };
+            var extension = Path.GetExtension(model.ProfileImage.FileName).ToLowerInvariant();
+            if (!allowedExtensions.Contains(extension))
+            {
+                ModelState.AddModelError(nameof(model.ProfileImage), "Only .jpg, .jpeg, .png, and .webp images are allowed.");
+                return View(model);
+            }
+
+            var uploadsFolder = Path.Combine(_env.WebRootPath, "uploads", "profiles");
+            Directory.CreateDirectory(uploadsFolder);
+
+            var fileName = $"user_{user.Id}_{Guid.NewGuid():N}{extension}";
+            var filePath = Path.Combine(uploadsFolder, fileName);
+
+            await using var stream = new FileStream(filePath, FileMode.Create);
+            await model.ProfileImage.CopyToAsync(stream);
+
+            user.ProfileImagePath = $"/uploads/profiles/{fileName}";
+            model.ExistingProfileImagePath = user.ProfileImagePath;
+        }
+
+        user.FullName = model.FullName.Trim();
+        user.ContactNumber = string.IsNullOrWhiteSpace(model.ContactNumber) ? null : model.ContactNumber.Trim();
+        user.UpdatedAt = DateTime.UtcNow;
+
+        await _db.SaveChangesAsync();
+
+        // Refresh cookie claims so header reflects updated name & profile image
+        var claims = new List<Claim>
+        {
+            new(ClaimTypes.NameIdentifier, user.Id.ToString()),
+            new(ClaimTypes.Name, user.FullName),
+            new(ClaimTypes.Email, user.Email),
+            new(ClaimTypes.Role, "User"),
+            new("ProfileImage", user.ProfileImagePath ?? string.Empty)
+        };
+        var identity = new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme);
+        await HttpContext.SignInAsync(
+            CookieAuthenticationDefaults.AuthenticationScheme,
+            new ClaimsPrincipal(identity));
+
+        ViewData["SuccessMessage"] = "Profile updated successfully.";
+        return View(model);
     }
 
     // POST: /logout
