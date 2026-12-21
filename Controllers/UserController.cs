@@ -63,6 +63,12 @@ public class UserController : Controller
             return View(model);
         }
 
+        if (!user.IsActive)
+        {
+            ModelState.AddModelError(string.Empty, "Your account has been deactivated. Please contact the administrator.");
+            return View(model);
+        }
+
         var claims = new List<Claim>
         {
             new(ClaimTypes.NameIdentifier, user.Id.ToString()),

@@ -86,7 +86,8 @@
         <aside class="admin-sidebar">
             <div class="brand">AdminAuthAsp</div>
             <nav class="nav flex-column">
-                <a class="nav-link active" href="/admin/dashboard">Dashboard</a>
+                <a class="nav-link @(ViewContext.RouteData.Values["action"]?.ToString() == "Index" ? "active" : "")" href="/admin/dashboard">Dashboard</a>
+                <a class="nav-link @(ViewContext.RouteData.Values["action"]?.ToString() == "Users" ? "active" : "")" href="/admin/users">Users</a>
             </nav>
         </aside>
 
