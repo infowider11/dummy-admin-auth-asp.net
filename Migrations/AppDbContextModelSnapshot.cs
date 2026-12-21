@@ -16,7 +16,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261217130144_AddUserProfileFields";
+    public override string LastMigrationId => "20261221103617_AddResetPasswordFields";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -95,6 +95,13 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.Property<string>("ProfileImagePath")
                     .HasMaxLength(255)
                     .HasColumnType("nvarchar(255)");
+
+                b.Property<string>("ResetPasswordToken")
+                    .HasMaxLength(100)
+                    .HasColumnType("nvarchar(100)");
+
+                b.Property<DateTime?>("ResetPasswordTokenExpiry")
+                    .HasColumnType("datetime2");
 
                 b.Property<DateTime>("UpdatedAt")
                     .HasColumnType("datetime2");

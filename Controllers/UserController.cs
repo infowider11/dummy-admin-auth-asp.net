@@ -1,6 +1,8 @@
 using System.Security.Claims;
+using System.Security.Cryptography;
 using AdminAuthAsp.Data;
 using AdminAuthAsp.Models;
+using AdminAuthAsp.Services;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
@@ -14,11 +16,13 @@ public class UserController : Controller
 {
     private readonly AppDbContext _db;
     private readonly IWebHostEnvironment _env;
+    private readonly EmailService _emailService;
 
-    public UserController(AppDbContext db, IWebHostEnvironment env)
+    public UserController(AppDbContext db, IWebHostEnvironment env, EmailService emailService)
     {
         _db = db;
         _env = env;
+        _emailService = emailService;
     }
 
     // GET: / and /login
@@ -205,6 +209,99 @@ public class UserController : Controller
     {
         await HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
         return RedirectToAction("Login", "User");
+    }
+
+    // GET: /forgot-password
+    [HttpGet("forgot-password")]
+    public IActionResult ForgotPassword()
+    {
+        return View(new ForgotPasswordViewModel());
+    }
+
+    // POST: /forgot-password
+    [HttpPost("forgot-password")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> ForgotPassword(ForgotPasswordViewModel model)
+    {
+        if (!ModelState.IsValid)
+        {
+            return View(model);
+        }
+
+        var email = model.Email.Trim().ToLowerInvariant();
+        var user = await _db.Users.FirstOrDefaultAsync(u => u.Email.ToLower() == email);
+
+        if (user is not null)
+        {
+            user.ResetPasswordToken = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
+            user.ResetPasswordTokenExpiry = DateTime.UtcNow.AddHours(1);
+            user.UpdatedAt = DateTime.UtcNow;
+            await _db.SaveChangesAsync();
+
+            var resetLink = Url.Action(
+                "ResetPassword",
+                "User",
+                new { token = user.ResetPasswordToken, email = user.Email },
+                Request.Scheme);
+
+            if (!string.IsNullOrEmpty(resetLink))
+            {
+                await _emailService.SendPasswordResetEmailAsync(user.Email, resetLink);
+            }
+        }
+
+        ViewData["SuccessMessage"] = "If an account with that email exists, a password reset link has been sent.";
+        return View(new ForgotPasswordViewModel());
+    }
+
+    // GET: /reset-password
+    [HttpGet("reset-password")]
+    public IActionResult ResetPassword(string? token, string? email)
+    {
+        if (string.IsNullOrWhiteSpace(token) || string.IsNullOrWhiteSpace(email))
+        {
+            return RedirectToAction("Login", "User");
+        }
+
+        return View(new ResetPasswordViewModel
+        {
+            Token = token,
+            Email = email
+        });
+    }
+
+    // POST: /reset-password
+    [HttpPost("reset-password")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> ResetPassword(ResetPasswordViewModel model)
+    {
+        if (!ModelState.IsValid)
+        {
+            return View(model);
+        }
+
+        var email = model.Email.Trim().ToLowerInvariant();
+        var user = await _db.Users.FirstOrDefaultAsync(u => u.Email.ToLower() == email);
+
+        if (user is null ||
+            user.ResetPasswordToken != model.Token ||
+            user.ResetPasswordTokenExpiry is null ||
+            user.ResetPasswordTokenExpiry <= DateTime.UtcNow)
+        {
+            ModelState.AddModelError(string.Empty, "Invalid or expired password reset link.");
+            return View(model);
+        }
+
+        var hasher = new PasswordHasher<User>();
+        user.PasswordHash = hasher.HashPassword(user, model.NewPassword);
+        user.ResetPasswordToken = null;
+        user.ResetPasswordTokenExpiry = null;
+        user.UpdatedAt = DateTime.UtcNow;
+
+        await _db.SaveChangesAsync();
+
+        ViewData["SuccessMessage"] = "Your password has been reset successfully. You can now sign in.";
+        return View(model);
     }
 
     // GET: /register

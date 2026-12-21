@@ -23,6 +23,11 @@ public class User
     [MaxLength(255)]
     public string? ProfileImagePath { get; set; }
 
+    [MaxLength(100)]
+    public string? ResetPasswordToken { get; set; }
+
+    public DateTime? ResetPasswordTokenExpiry { get; set; }
+
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
