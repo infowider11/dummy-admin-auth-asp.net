@@ -17,12 +17,14 @@ public class UserController : Controller
     private readonly AppDbContext _db;
     private readonly IWebHostEnvironment _env;
     private readonly EmailService _emailService;
+    private readonly ILogger<UserController> _logger;
 
-    public UserController(AppDbContext db, IWebHostEnvironment env, EmailService emailService)
+    public UserController(AppDbContext db, IWebHostEnvironment env, EmailService emailService, ILogger<UserController> logger)
     {
         _db = db;
         _env = env;
         _emailService = emailService;
+        _logger = logger;
     }
 
     // GET: / and /login
@@ -231,7 +233,11 @@ public class UserController : Controller
         var email = model.Email.Trim().ToLowerInvariant();
         var user = await _db.Users.FirstOrDefaultAsync(u => u.Email.ToLower() == email);
 
-        if (user is not null)
+        if (user is null)
+        {
+            _logger.LogWarning("ForgotPassword: No user found in Users table with email {Email}", email);
+        }
+        else
         {
             user.ResetPasswordToken = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
             user.ResetPasswordTokenExpiry = DateTime.UtcNow.AddHours(1);
@@ -244,9 +250,12 @@ public class UserController : Controller
                 new { token = user.ResetPasswordToken, email = user.Email },
                 Request.Scheme);
 
+            _logger.LogInformation("ForgotPassword: Sending reset email to {Email} with link {ResetLink}", user.Email, resetLink);
+
             if (!string.IsNullOrEmpty(resetLink))
             {
                 await _emailService.SendPasswordResetEmailAsync(user.Email, resetLink);
+                _logger.LogInformation("ForgotPassword: Email sent successfully to {Email}", user.Email);
             }
         }
 
