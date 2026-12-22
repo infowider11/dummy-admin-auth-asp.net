@@ -11,4 +11,5 @@ public class AppDbContext : DbContext
 
     public DbSet<AdminUser> Admins => Set<AdminUser>();
     public DbSet<User> Users => Set<User>();
+    public DbSet<Category> Categories => Set<Category>();
 }

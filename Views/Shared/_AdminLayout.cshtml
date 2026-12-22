@@ -86,8 +86,9 @@
         <aside class="admin-sidebar">
             <div class="brand">AdminAuthAsp</div>
             <nav class="nav flex-column">
-                <a class="nav-link @(ViewContext.RouteData.Values["action"]?.ToString() == "Index" ? "active" : "")" href="/admin/dashboard">Dashboard</a>
-                <a class="nav-link @(ViewContext.RouteData.Values["action"]?.ToString() == "Users" ? "active" : "")" href="/admin/users">Users</a>
+                <a class="nav-link @(ViewContext.RouteData.Values["controller"]?.ToString() == "Dashboard" && ViewContext.RouteData.Values["action"]?.ToString() == "Index" ? "active" : "")" href="/admin/dashboard">Dashboard</a>
+                <a class="nav-link @(ViewContext.RouteData.Values["controller"]?.ToString() == "Dashboard" && ViewContext.RouteData.Values["action"]?.ToString() == "Users" ? "active" : "")" href="/admin/users">Users</a>
+                <a class="nav-link @(ViewContext.RouteData.Values["controller"]?.ToString() == "Category" ? "active" : "")" href="/admin/categories">Categories</a>
             </nav>
         </aside>
 
