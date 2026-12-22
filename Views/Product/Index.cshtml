@@ -1,0 +1,112 @@
+@model List<AdminAuthAsp.Models.Product>
+@{
+    Layout = "~/Views/Shared/_AdminLayout.cshtml";
+    ViewData["Title"] = "Products";
+}
+
+<div class="card border-0 shadow-sm">
+    <div class="card-body p-4">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <div>
+                <h1 class="h4 fw-bold mb-1">Products</h1>
+                <p class="text-muted small mb-0">Manage products, pricing, and multiple images</p>
+            </div>
+            <a href="/admin/products/create" class="btn btn-primary btn-sm fw-semibold">
+                + Add Product
+            </a>
+        </div>
+
+        @if (TempData["SuccessMessage"] is string successMessage)
+        {
+            <div class="alert alert-success" role="alert">
+                @successMessage
+            </div>
+        }
+
+        @if (Model.Count == 0)
+        {
+            <p class="text-muted mb-0">No products found. Click "+ Add Product" to create one.</p>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>#</th>
+                            <th>Images</th>
+                            <th>Name</th>
+                            <th>Category</th>
+                            <th>Price</th>
+                            <th>MRP</th>
+                            <th>Status</th>
+                            <th class="text-end">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var product in Model)
+                        {
+                            <tr>
+                                <td>@product.Id</td>
+                                <td>
+                                    @if (product.Images.Count > 0)
+                                    {
+                                        <div class="d-flex align-items-center gap-1">
+                                            @foreach (var img in product.Images.Take(3))
+                                            {
+                                                <img src="@img.ImagePath"
+                                                     alt="@product.Name"
+                                                     class="rounded object-fit-cover border"
+                                                     style="width: 38px; height: 38px;" />
+                                            }
+                                            @if (product.Images.Count > 3)
+                                            {
+                                                <span class="badge bg-light text-dark border">+@(product.Images.Count - 3)</span>
+                                            }
+                                        </div>
+                                    }
+                                    else
+                                    {
+                                        <span class="text-muted small">No images</span>
+                                    }
+                                </td>
+                                <td class="fw-medium">@product.Name</td>
+                                <td>@(product.Category?.Name ?? "-")</td>
+                                <td>@product.Price.ToString("0.00")</td>
+                                <td class="text-muted text-decoration-line-through">@product.Mrp.ToString("0.00")</td>
+                                <td>
+                                    @if (product.IsActive)
+                                    {
+                                        <span class="badge bg-success">Active</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge bg-danger">Inactive</span>
+                                    }
+                                </td>
+                                <td class="text-end">
+                                    <div class="d-inline-flex gap-2">
+                                        <a href="/admin/products/edit/@product.Id" class="btn btn-outline-primary btn-sm">
+                                            Edit
+                                        </a>
+                                        <form method="post" action="/admin/products/toggle-status/@product.Id" class="m-0">
+                                            @Html.AntiForgeryToken()
+                                            @if (product.IsActive)
+                                            {
+                                                <button type="submit" class="btn btn-outline-danger btn-sm">Deactivate</button>
+                                            }
+                                            else
+                                            {
+                                                <button type="submit" class="btn btn-outline-success btn-sm">Activate</button>
+                                            }
+                                        </form>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+</div>

@@ -1,0 +1,104 @@
+@model AdminAuthAsp.Models.ProductViewModel
+@{
+    Layout = "~/Views/Shared/_AdminLayout.cshtml";
+    ViewData["Title"] = "Edit Product";
+}
+
+<div class="row">
+    <div class="col-lg-8">
+        <div class="card border-0 shadow-sm">
+            <div class="card-body p-4">
+                <h1 class="h4 fw-bold mb-1">Edit Product</h1>
+                <p class="text-muted small mb-4">Update product details, pricing, and images</p>
+
+                @if (TempData["SuccessMessage"] is string successMessage)
+                {
+                    <div class="alert alert-success" role="alert">
+                        @successMessage
+                    </div>
+                }
+
+                <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+
+                <form method="post" action="/admin/products/edit/@Model.Id" enctype="multipart/form-data" novalidate>
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" asp-for="Id" />
+
+                    <div class="mb-3">
+                        <label asp-for="CategoryId" class="form-label fw-medium">Category</label>
+                        <select asp-for="CategoryId" asp-items="Model.Categories" class="form-select">
+                            <option value="">-- Select Category --</option>
+                        </select>
+                        <span asp-validation-for="CategoryId" class="text-danger small"></span>
+                    </div>
+
+                    <div class="mb-3">
+                        <label asp-for="Name" class="form-label fw-medium">Product Name</label>
+                        <input asp-for="Name" class="form-control" />
+                        <span asp-validation-for="Name" class="text-danger small"></span>
+                    </div>
+
+                    <div class="mb-3">
+                        <label asp-for="Description" class="form-label fw-medium">Description</label>
+                        <textarea asp-for="Description" class="form-control" rows="3"></textarea>
+                        <span asp-validation-for="Description" class="text-danger small"></span>
+                    </div>
+
+                    <div class="row mb-3">
+                        <div class="col-md-6">
+                            <label asp-for="Price" class="form-label fw-medium">Price</label>
+                            <input asp-for="Price" type="number" step="0.01" class="form-control" />
+                            <span asp-validation-for="Price" class="text-danger small"></span>
+                        </div>
+                        <div class="col-md-6">
+                            <label asp-for="Mrp" class="form-label fw-medium">MRP</label>
+                            <input asp-for="Mrp" type="number" step="0.01" class="form-control" />
+                            <span asp-validation-for="Mrp" class="text-danger small"></span>
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label asp-for="Images" class="form-label fw-medium">Add More Images</label>
+                        <input asp-for="Images" type="file" multiple class="form-control" accept=".jpg,.jpeg,.png,.webp" />
+                        <span asp-validation-for="Images" class="text-danger small"></span>
+                    </div>
+
+                    <div class="form-check mb-4">
+                        <input class="form-check-input" asp-for="IsActive" />
+                        <label class="form-check-label" asp-for="IsActive">Active</label>
+                    </div>
+
+                    <div class="d-flex gap-2">
+                        <button type="submit" class="btn btn-primary fw-semibold px-4">Save Changes</button>
+                        <a href="/admin/products" class="btn btn-outline-secondary">Cancel</a>
+                    </div>
+                </form>
+
+                @if (Model.ExistingImages.Count > 0)
+                {
+                    <hr class="my-4" />
+                    <h2 class="h6 fw-bold mb-3">Current Product Images</h2>
+                    <div class="d-flex flex-wrap gap-3">
+                        @foreach (var img in Model.ExistingImages)
+                        {
+                            <div class="border rounded p-2 text-center bg-light">
+                                <img src="@img.ImagePath"
+                                     alt="@Model.Name"
+                                     class="rounded object-fit-cover d-block mb-2"
+                                     style="width: 90px; height: 90px;" />
+                                <form method="post" action="/admin/products/delete-image/@img.Id" class="m-0">
+                                    @Html.AntiForgeryToken()
+                                    <button type="submit" class="btn btn-outline-danger btn-sm w-100">Remove</button>
+                                </form>
+                            </div>
+                        }
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}
