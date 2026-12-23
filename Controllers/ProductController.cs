@@ -1,5 +1,6 @@
 using AdminAuthAsp.Data;
 using AdminAuthAsp.Models;
+using ClosedXML.Excel;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
@@ -7,7 +8,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace AdminAuthAsp.Controllers;
 
-[Authorize]
+[Authorize(Roles = "Admin")]
 public class ProductController : Controller
 {
     private readonly AppDbContext _db;
@@ -202,6 +203,160 @@ public class ProductController : Controller
         }
 
         return RedirectToAction(nameof(Index));
+    }
+
+    // POST: /admin/products/delete/{id}
+    [HttpPost("admin/products/delete/{id:int}")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Delete(int id)
+    {
+        var product = await _db.Products
+            .Include(p => p.Images)
+            .FirstOrDefaultAsync(p => p.Id == id);
+
+        if (product is not null)
+        {
+            _db.ProductImages.RemoveRange(product.Images);
+            _db.Products.Remove(product);
+            await _db.SaveChangesAsync();
+            TempData["SuccessMessage"] = $"Product '{product.Name}' deleted successfully.";
+        }
+
+        return RedirectToAction(nameof(Index));
+    }
+
+    // GET: /admin/products/sample-excel
+    [HttpGet("admin/products/sample-excel")]
+    public IActionResult DownloadSampleExcel()
+    {
+        using var workbook = new XLWorkbook();
+        var worksheet = workbook.Worksheets.Add("Products");
+
+        worksheet.Cell(1, 1).Value = "ProductName";
+        worksheet.Cell(1, 2).Value = "CategoryName";
+        worksheet.Cell(1, 3).Value = "Price";
+        worksheet.Cell(1, 4).Value = "Mrp";
+        worksheet.Cell(1, 5).Value = "Images";
+
+        worksheet.Cell(2, 1).Value = "Wireless Mouse";
+        worksheet.Cell(2, 2).Value = "Electronics";
+        worksheet.Cell(2, 3).Value = 25.99;
+        worksheet.Cell(2, 4).Value = 35.00;
+        worksheet.Cell(2, 5).Value = "https://via.placeholder.com/400?text=Mouse1,https://via.placeholder.com/400?text=Mouse2";
+
+        worksheet.Cell(3, 1).Value = "Cotton T-Shirt";
+        worksheet.Cell(3, 2).Value = "Clothing";
+        worksheet.Cell(3, 3).Value = 15.00;
+        worksheet.Cell(3, 4).Value = 20.00;
+        worksheet.Cell(3, 5).Value = "https://via.placeholder.com/400?text=Shirt1";
+
+        worksheet.Columns().AdjustToContents();
+
+        using var stream = new MemoryStream();
+        workbook.SaveAs(stream);
+        return File(
+            stream.ToArray(),
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            "sample-products.xlsx");
+    }
+
+    // POST: /admin/products/bulk-upload
+    [HttpPost("admin/products/bulk-upload")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> BulkUpload(IFormFile? excelFile)
+    {
+        if (excelFile is null || excelFile.Length == 0)
+        {
+            return Json(new { success = false, message = "Please select an Excel (.xlsx) file to upload." });
+        }
+
+        var extension = Path.GetExtension(excelFile.FileName).ToLowerInvariant();
+        if (extension != ".xlsx")
+        {
+            return Json(new { success = false, message = "Only .xlsx Excel files are supported." });
+        }
+
+        try
+        {
+            var existingCategories = await _db.Categories
+                .ToDictionaryAsync(c => c.Name.Trim().ToLowerInvariant(), c => c);
+
+            var importedCount = 0;
+
+            using var stream = excelFile.OpenReadStream();
+            using var workbook = new XLWorkbook(stream);
+            var worksheet = workbook.Worksheets.FirstOrDefault();
+
+            if (worksheet is not null)
+            {
+                var lastRow = worksheet.LastRowUsed()?.RowNumber() ?? 1;
+
+                for (var row = 2; row <= lastRow; row++)
+                {
+                    var productName = worksheet.Cell(row, 1).GetString().Trim();
+                    var categoryName = worksheet.Cell(row, 2).GetString().Trim();
+                    var priceParsed = decimal.TryParse(worksheet.Cell(row, 3).GetValue<string>(), out var price);
+                    var mrpParsed = decimal.TryParse(worksheet.Cell(row, 4).GetValue<string>(), out var mrp);
+                    var imagesRaw = worksheet.Cell(row, 5).GetString();
+
+                    if (string.IsNullOrWhiteSpace(productName) ||
+                        string.IsNullOrWhiteSpace(categoryName) ||
+                        !priceParsed || !mrpParsed)
+                    {
+                        continue;
+                    }
+
+                    var categoryKey = categoryName.ToLowerInvariant();
+                    if (!existingCategories.TryGetValue(categoryKey, out var category))
+                    {
+                        category = new Category
+                        {
+                            Name = categoryName,
+                            IsActive = true,
+                            CreatedAt = DateTime.UtcNow,
+                            UpdatedAt = DateTime.UtcNow
+                        };
+                        _db.Categories.Add(category);
+                        await _db.SaveChangesAsync();
+                        existingCategories[categoryKey] = category;
+                    }
+
+                    var imageUrls = imagesRaw
+                        .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                        .Where(url => !string.IsNullOrWhiteSpace(url))
+                        .Select(url => new ProductImage
+                        {
+                            ImagePath = url,
+                            CreatedAt = DateTime.UtcNow
+                        })
+                        .ToList();
+
+                    var product = new Product
+                    {
+                        Name = productName,
+                        CategoryId = category.Id,
+                        Price = price,
+                        Mrp = mrp,
+                        IsActive = true,
+                        CreatedAt = DateTime.UtcNow,
+                        UpdatedAt = DateTime.UtcNow,
+                        Images = imageUrls
+                    };
+
+                    _db.Products.Add(product);
+                    importedCount++;
+                }
+
+                await _db.SaveChangesAsync();
+            }
+
+            return Json(new { success = true, message = $"{importedCount} product(s) imported successfully." });
+        }
+        catch (Exception ex)
+        {
+            var innerMessage = ex.InnerException?.Message ?? ex.Message;
+            return Json(new { success = false, message = $"Upload failed: {innerMessage}" });
+        }
     }
 
     private async Task<List<SelectListItem>> LoadCategoriesAsync()

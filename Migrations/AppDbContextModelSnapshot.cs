@@ -16,7 +16,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261222120241_AddProductCategory";
+    public override string LastMigrationId => "20261223113601_IncreaseProductNameLength";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -124,8 +124,8 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<string>("Name")
                     .IsRequired()
-                    .HasMaxLength(150)
-                    .HasColumnType("nvarchar(150)");
+                    .HasMaxLength(500)
+                    .HasColumnType("nvarchar(500)");
 
                 b.Property<decimal>("Price")
                     .HasColumnType("decimal(18,2)");
@@ -153,8 +153,8 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<string>("ImagePath")
                     .IsRequired()
-                    .HasMaxLength(255)
-                    .HasColumnType("nvarchar(255)");
+                    .HasMaxLength(2000)
+                    .HasColumnType("nvarchar(2000)");
 
                 b.Property<int>("ProductId")
                     .HasColumnType("int");

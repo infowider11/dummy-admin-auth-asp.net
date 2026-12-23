@@ -9,7 +9,7 @@ public class ProductViewModel
     public int Id { get; set; }
 
     [Required(ErrorMessage = "Product name is required.")]
-    [MaxLength(150, ErrorMessage = "Product name cannot exceed 150 characters.")]
+    [MaxLength(500, ErrorMessage = "Product name cannot exceed 500 characters.")]
     public string Name { get; set; } = string.Empty;
 
     [MaxLength(2000, ErrorMessage = "Description cannot exceed 2000 characters.")]

@@ -11,7 +11,7 @@ public class ProductImage
     public Product? Product { get; set; }
 
     [Required]
-    [MaxLength(255)]
+    [MaxLength(2000)]
     public string ImagePath { get; set; } = string.Empty;
 
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;

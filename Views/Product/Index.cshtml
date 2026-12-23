@@ -6,20 +6,57 @@
 
 <div class="card border-0 shadow-sm">
     <div class="card-body p-4">
-        <div class="d-flex justify-content-between align-items-center mb-4">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
             <div>
                 <h1 class="h4 fw-bold mb-1">Products</h1>
                 <p class="text-muted small mb-0">Manage products, pricing, and multiple images</p>
             </div>
-            <a href="/admin/products/create" class="btn btn-primary btn-sm fw-semibold">
-                + Add Product
-            </a>
+            <div class="d-flex flex-wrap gap-2">
+                <a href="/admin/products/sample-excel" class="btn btn-outline-secondary btn-sm fw-semibold">
+                    Download Sample Excel
+                </a>
+                <a href="/admin/products/create" class="btn btn-primary btn-sm fw-semibold">
+                    + Add Product
+                </a>
+            </div>
         </div>
+
+        <form id="bulkUploadForm" method="post" action="/admin/products/bulk-upload" enctype="multipart/form-data" class="border rounded p-3 bg-light mb-4">
+            @Html.AntiForgeryToken()
+            <div class="row g-2 align-items-center">
+                <div class="col-md-auto">
+                    <label for="excelFile" class="form-label fw-semibold mb-0 small">Bulk Upload (.xlsx):</label>
+                </div>
+                <div class="col-md-5">
+                    <input type="file" id="excelFile" name="excelFile" accept=".xlsx" class="form-control form-control-sm" required />
+                </div>
+                <div class="col-md-auto d-flex align-items-center gap-2">
+                    <button id="bulkUploadBtn" type="submit" class="btn btn-success btn-sm fw-semibold">
+                        Upload Excel
+                    </button>
+                    <div id="uploadLoader" class="d-none align-items-center gap-2 text-muted small">
+                        <div class="spinner-border spinner-border-sm text-success" role="status">
+                            <span class="visually-hidden">Uploading...</span>
+                        </div>
+                        <span>Uploading...</span>
+                    </div>
+                </div>
+            </div>
+        </form>
+
+        <div id="bulkUploadAlert" class="alert d-none" role="alert"></div>
 
         @if (TempData["SuccessMessage"] is string successMessage)
         {
             <div class="alert alert-success" role="alert">
                 @successMessage
+            </div>
+        }
+
+        @if (TempData["ErrorMessage"] is string errorMessage)
+        {
+            <div class="alert alert-danger" role="alert">
+                @errorMessage
             </div>
         }
 
@@ -100,6 +137,10 @@
                                                 <button type="submit" class="btn btn-outline-success btn-sm">Activate</button>
                                             }
                                         </form>
+                                        <form method="post" action="/admin/products/delete/@product.Id" class="m-0" onsubmit="return confirm('Are you sure you want to delete this product?');">
+                                            @Html.AntiForgeryToken()
+                                            <button type="submit" class="btn btn-danger btn-sm">Delete</button>
+                                        </form>
                                     </div>
                                 </td>
                             </tr>
@@ -110,3 +151,43 @@
         }
     </div>
 </div>
+
+@section Scripts {
+    <script>
+        document.getElementById('bulkUploadForm')?.addEventListener('submit', async function (e) {
+            e.preventDefault();
+
+            const form = e.target;
+            const btn = document.getElementById('bulkUploadBtn');
+            const loader = document.getElementById('uploadLoader');
+            const alertBox = document.getElementById('bulkUploadAlert');
+
+            alertBox.className = 'alert d-none';
+            btn.disabled = true;
+            loader.classList.remove('d-none');
+            loader.classList.add('d-flex');
+
+            try {
+                const response = await fetch(form.action, {
+                    method: 'POST',
+                    body: new FormData(form)
+                });
+                const result = await response.json();
+
+                alertBox.textContent = result.message;
+                alertBox.className = result.success ? 'alert alert-success' : 'alert alert-danger';
+
+                if (result.success) {
+                    form.reset();
+                }
+            } catch (err) {
+                alertBox.textContent = 'An unexpected error occurred while uploading.';
+                alertBox.className = 'alert alert-danger';
+            } finally {
+                btn.disabled = false;
+                loader.classList.add('d-none');
+                loader.classList.remove('d-flex');
+            }
+        });
+    </script>
+}

@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace AdminAuthAsp.Controllers;
 
-[Authorize]
+[Authorize(Roles = "Admin")]
 public class CategoryController : Controller
 {
     private readonly AppDbContext _db;

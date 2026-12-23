@@ -6,46 +6,46 @@
 
 <div class="py-4">
     <nav aria-label="breadcrumb" class="mb-4">
-        <ol class="breadcrumb">
-            <li class="breadcrumb-item"><a href="/">Home</a></li>
+        <ol class="breadcrumb flex-nowrap overflow-hidden">
+            <li class="breadcrumb-item flex-shrink-0"><a href="/">Home</a></li>
             @if (Model.Category is not null)
             {
-                <li class="breadcrumb-item">
+                <li class="breadcrumb-item flex-shrink-0">
                     <a href="/?categoryId=@Model.CategoryId">@Model.Category.Name</a>
                 </li>
             }
-            <li class="breadcrumb-item active" aria-current="page">@Model.Name</li>
+            <li class="breadcrumb-item active text-truncate" aria-current="page" title="@Model.Name">@Model.Name</li>
         </ol>
     </nav>
 
     <div class="row g-4">
         <!-- Amazon-style Image Gallery -->
         <div class="col-md-6">
-            <div class="d-flex gap-3">
+            <div class="d-flex gap-3 align-items-start">
                 @if (Model.Images.Count > 1)
                 {
-                    <div class="d-flex flex-column gap-2" style="width: 72px;">
+                    <div class="d-flex flex-column gap-2 flex-shrink-0" style="width: 72px; max-height: 400px; overflow-y: auto;">
                         @for (var i = 0; i < Model.Images.Count; i++)
                         {
                             var img = Model.Images[i];
                             <img src="@img.ImagePath"
                                  alt="@Model.Name thumbnail @(i + 1)"
                                  class="rounded border thumb-img @(i == 0 ? "border-primary border-2" : "")"
-                                 style="width: 72px; height: 72px; object-fit: cover; cursor: pointer;"
+                                 style="width: 68px; height: 68px; object-fit: cover; cursor: pointer;"
                                  onclick="selectMainImage(this, '@img.ImagePath')"
                                  onmouseover="selectMainImage(this, '@img.ImagePath')" />
                         }
                     </div>
                 }
 
-                <div class="flex-grow-1 border rounded bg-white d-flex align-items-center justify-content-center p-3" style="min-height: 380px;">
+                <div class="flex-grow-1 border rounded bg-white d-flex align-items-center justify-content-center p-3" style="height: 400px;">
                     @if (!string.IsNullOrWhiteSpace(firstImage))
                     {
                         <img id="mainProductImage"
                              src="@firstImage"
                              alt="@Model.Name"
                              class="img-fluid rounded"
-                             style="max-height: 400px; object-fit: contain;" />
+                             style="max-height: 100%; max-width: 100%; object-fit: contain;" />
                     }
                     else
                     {
