@@ -1,0 +1,103 @@
+@model AdminAuthAsp.Models.Product
+@{
+    ViewData["Title"] = Model.Name;
+    var firstImage = Model.Images.FirstOrDefault()?.ImagePath;
+}
+
+<div class="py-4">
+    <nav aria-label="breadcrumb" class="mb-4">
+        <ol class="breadcrumb">
+            <li class="breadcrumb-item"><a href="/">Home</a></li>
+            @if (Model.Category is not null)
+            {
+                <li class="breadcrumb-item">
+                    <a href="/?categoryId=@Model.CategoryId">@Model.Category.Name</a>
+                </li>
+            }
+            <li class="breadcrumb-item active" aria-current="page">@Model.Name</li>
+        </ol>
+    </nav>
+
+    <div class="row g-4">
+        <!-- Amazon-style Image Gallery -->
+        <div class="col-md-6">
+            <div class="d-flex gap-3">
+                @if (Model.Images.Count > 1)
+                {
+                    <div class="d-flex flex-column gap-2" style="width: 72px;">
+                        @for (var i = 0; i < Model.Images.Count; i++)
+                        {
+                            var img = Model.Images[i];
+                            <img src="@img.ImagePath"
+                                 alt="@Model.Name thumbnail @(i + 1)"
+                                 class="rounded border thumb-img @(i == 0 ? "border-primary border-2" : "")"
+                                 style="width: 72px; height: 72px; object-fit: cover; cursor: pointer;"
+                                 onclick="selectMainImage(this, '@img.ImagePath')"
+                                 onmouseover="selectMainImage(this, '@img.ImagePath')" />
+                        }
+                    </div>
+                }
+
+                <div class="flex-grow-1 border rounded bg-white d-flex align-items-center justify-content-center p-3" style="min-height: 380px;">
+                    @if (!string.IsNullOrWhiteSpace(firstImage))
+                    {
+                        <img id="mainProductImage"
+                             src="@firstImage"
+                             alt="@Model.Name"
+                             class="img-fluid rounded"
+                             style="max-height: 400px; object-fit: contain;" />
+                    }
+                    else
+                    {
+                        <span class="text-muted">No Image Available</span>
+                    }
+                </div>
+            </div>
+        </div>
+
+        <!-- Product Details -->
+        <div class="col-md-6">
+            @if (Model.Category is not null)
+            {
+                <span class="badge bg-light text-secondary border mb-2">@Model.Category.Name</span>
+            }
+            <h1 class="h3 fw-bold mb-3">@Model.Name</h1>
+
+            <div class="d-flex align-items-baseline gap-3 mb-3">
+                <span class="fs-3 fw-bold text-primary">@Model.Price.ToString("0.00")</span>
+                @if (Model.Mrp > Model.Price)
+                {
+                    var discount = Math.Round((Model.Mrp - Model.Price) / Model.Mrp * 100);
+                    <span class="text-muted text-decoration-line-through fs-5">@Model.Mrp.ToString("0.00")</span>
+                    <span class="badge bg-success">@discount% OFF</span>
+                }
+            </div>
+
+            <hr />
+
+            <h2 class="h6 fw-bold mb-2">Description</h2>
+            <p class="text-muted">
+                @(string.IsNullOrWhiteSpace(Model.Description) ? "No description available." : Model.Description)
+            </p>
+
+            <div class="mt-4">
+                <a href="/" class="btn btn-outline-secondary">Back to Products</a>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        function selectMainImage(thumbEl, src) {
+            const mainImg = document.getElementById('mainProductImage');
+            if (mainImg) {
+                mainImg.src = src;
+            }
+            document.querySelectorAll('.thumb-img').forEach(el => {
+                el.classList.remove('border-primary', 'border-2');
+            });
+            thumbEl.classList.add('border-primary', 'border-2');
+        }
+    </script>
+}

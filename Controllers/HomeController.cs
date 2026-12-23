@@ -1,14 +1,67 @@
 using System.Diagnostics;
-using Microsoft.AspNetCore.Mvc;
+using AdminAuthAsp.Data;
 using AdminAuthAsp.Models;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 
 namespace AdminAuthAsp.Controllers;
 
 public class HomeController : Controller
 {
-    public IActionResult Index()
+    private readonly AppDbContext _db;
+
+    public HomeController(AppDbContext db)
     {
-        return RedirectToAction("Login", "Auth");
+        _db = db;
+    }
+
+    [HttpGet("")]
+    [HttpGet("home")]
+    public async Task<IActionResult> Index(int? categoryId)
+    {
+        var categories = await _db.Categories
+            .Where(c => c.IsActive)
+            .OrderBy(c => c.Name)
+            .ToListAsync();
+
+        var productsQuery = _db.Products
+            .Include(p => p.Category)
+            .Include(p => p.Images)
+            .Where(p => p.IsActive && (p.Category == null || p.Category.IsActive));
+
+        if (categoryId.HasValue)
+        {
+            productsQuery = productsQuery.Where(p => p.CategoryId == categoryId.Value);
+        }
+
+        var products = await productsQuery
+            .OrderByDescending(p => p.CreatedAt)
+            .ToListAsync();
+
+        var model = new StorefrontViewModel
+        {
+            Categories = categories,
+            Products = products,
+            SelectedCategoryId = categoryId
+        };
+
+        return View(model);
+    }
+
+    [HttpGet("product/{id:int}")]
+    public async Task<IActionResult> Product(int id)
+    {
+        var product = await _db.Products
+            .Include(p => p.Category)
+            .Include(p => p.Images)
+            .FirstOrDefaultAsync(p => p.Id == id && p.IsActive);
+
+        if (product is null)
+        {
+            return NotFound();
+        }
+
+        return View(product);
     }
 
     public IActionResult Privacy()

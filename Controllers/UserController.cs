@@ -27,8 +27,7 @@ public class UserController : Controller
         _logger = logger;
     }
 
-    // GET: / and /login
-    [HttpGet("")]
+    // GET: /login
     [HttpGet("login")]
     public IActionResult Login()
     {
