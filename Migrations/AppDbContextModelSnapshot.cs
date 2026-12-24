@@ -16,7 +16,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261224094249_AddProductQrCode";
+    public override string LastMigrationId => "20261224100807_AddProductInventory";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -119,6 +119,9 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.Property<bool>("IsActive")
                     .HasColumnType("bit");
 
+                b.Property<int>("LowStockThreshold")
+                    .HasColumnType("int");
+
                 b.Property<decimal>("Mrp")
                     .HasColumnType("decimal(18,2)");
 
@@ -138,6 +141,9 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.Property<string>("QrCodePath")
                     .HasMaxLength(255)
                     .HasColumnType("nvarchar(255)");
+
+                b.Property<int>("StockQuantity")
+                    .HasColumnType("int");
 
                 b.Property<DateTime>("UpdatedAt")
                     .HasColumnType("datetime2");

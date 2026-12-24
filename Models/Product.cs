@@ -27,6 +27,10 @@ public class Product
     [Column(TypeName = "decimal(18,2)")]
     public decimal Mrp { get; set; }
 
+    public int StockQuantity { get; set; } = 0;
+
+    public int LowStockThreshold { get; set; } = 5;
+
     public bool IsActive { get; set; } = true;
 
     public int CategoryId { get; set; }

@@ -1,0 +1,100 @@
+@model List<AdminAuthAsp.Models.Product>
+@{
+    Layout = "~/Views/Shared/_AdminLayout.cshtml";
+    ViewData["Title"] = "Inventory";
+}
+
+<div class="card border-0 shadow-sm">
+    <div class="card-body p-4">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <div>
+                <h1 class="h4 fw-bold mb-1">Inventory Management</h1>
+                <p class="text-muted small mb-0">Monitor and update product stock quantities</p>
+            </div>
+            <span class="badge bg-secondary">Total Products: @Model.Count</span>
+        </div>
+
+        @if (TempData["SuccessMessage"] is string successMessage)
+        {
+            <div class="alert alert-success" role="alert">
+                @successMessage
+            </div>
+        }
+
+        @if (TempData["ErrorMessage"] is string errorMessage)
+        {
+            <div class="alert alert-danger" role="alert">
+                @errorMessage
+            </div>
+        }
+
+        @if (Model.Count == 0)
+        {
+            <p class="text-muted mb-0">No products found.</p>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Product ID</th>
+                            <th>Product Name</th>
+                            <th>Category</th>
+                            <th>Status</th>
+                            <th style="width: 140px;">Stock Qty</th>
+                            <th style="width: 140px;">Low Stock Alert</th>
+                            <th class="text-end">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var product in Model)
+                        {
+                            <tr>
+                                <td><span class="badge bg-light text-dark border">@product.ProductCode</span></td>
+                                <td class="fw-medium">@product.Name</td>
+                                <td>@(product.Category?.Name ?? "-")</td>
+                                <td>
+                                    @if (product.StockQuantity <= 0)
+                                    {
+                                        <span class="badge bg-danger">Out of Stock</span>
+                                    }
+                                    else if (product.StockQuantity <= product.LowStockThreshold)
+                                    {
+                                        <span class="badge bg-warning text-dark">Low Stock</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge bg-success">In Stock</span>
+                                    }
+                                </td>
+                                <form method="post" action="/admin/inventory/update/@product.Id" class="m-0">
+                                    @Html.AntiForgeryToken()
+                                    <td>
+                                        <input type="number"
+                                               name="stockQuantity"
+                                               value="@product.StockQuantity"
+                                               min="0"
+                                               class="form-control form-control-sm"
+                                               required />
+                                    </td>
+                                    <td>
+                                        <input type="number"
+                                               name="lowStockThreshold"
+                                               value="@product.LowStockThreshold"
+                                               min="0"
+                                               class="form-control form-control-sm"
+                                               required />
+                                    </td>
+                                    <td class="text-end">
+                                        <button type="submit" class="btn btn-primary btn-sm">Update</button>
+                                    </td>
+                                </form>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+</div>

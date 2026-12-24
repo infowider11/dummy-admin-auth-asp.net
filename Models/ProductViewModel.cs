@@ -23,6 +23,12 @@ public class ProductViewModel
     [Range(0.01, 9999999, ErrorMessage = "MRP must be greater than 0.")]
     public decimal Mrp { get; set; }
 
+    [Range(0, int.MaxValue, ErrorMessage = "Stock quantity cannot be negative.")]
+    public int StockQuantity { get; set; } = 0;
+
+    [Range(0, int.MaxValue, ErrorMessage = "Low stock threshold cannot be negative.")]
+    public int LowStockThreshold { get; set; } = 5;
+
     [Required(ErrorMessage = "Please select a category.")]
     public int? CategoryId { get; set; }
 
