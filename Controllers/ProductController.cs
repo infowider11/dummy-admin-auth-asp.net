@@ -64,6 +64,7 @@ public class ProductController : Controller
 
         var product = new Product
         {
+            ProductCode = GenerateProductCode(),
             Name = model.Name.Trim(),
             Description = string.IsNullOrWhiteSpace(model.Description) ? null : model.Description.Trim(),
             Price = model.Price,
@@ -333,6 +334,7 @@ public class ProductController : Controller
 
                     var product = new Product
                     {
+                        ProductCode = GenerateProductCode(),
                         Name = productName,
                         CategoryId = category.Id,
                         Price = price,
@@ -357,6 +359,11 @@ public class ProductController : Controller
             var innerMessage = ex.InnerException?.Message ?? ex.Message;
             return Json(new { success = false, message = $"Upload failed: {innerMessage}" });
         }
+    }
+
+    private static string GenerateProductCode()
+    {
+        return $"PRD-{Guid.NewGuid().ToString("N")[..8].ToUpperInvariant()}";
     }
 
     private async Task<List<SelectListItem>> LoadCategoriesAsync()

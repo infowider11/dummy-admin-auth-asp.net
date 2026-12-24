@@ -8,6 +8,10 @@ public class Product
     public int Id { get; set; }
 
     [Required]
+    [MaxLength(50)]
+    public string ProductCode { get; set; } = string.Empty;
+
+    [Required]
     [MaxLength(500)]
     public string Name { get; set; } = string.Empty;
 

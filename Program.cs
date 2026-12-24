@@ -42,6 +42,20 @@ using (var scope = app.Services.CreateScope())
         db.Admins.Add(admin);
         db.SaveChanges();
     }
+
+    // Backfill ProductCode for any existing products without one
+    var productsWithoutCode = db.Products
+        .Where(p => string.IsNullOrEmpty(p.ProductCode))
+        .ToList();
+
+    if (productsWithoutCode.Count > 0)
+    {
+        foreach (var product in productsWithoutCode)
+        {
+            product.ProductCode = $"PRD-{Guid.NewGuid().ToString("N")[..8].ToUpperInvariant()}";
+        }
+        db.SaveChanges();
+    }
 }
 
 // Configure the HTTP request pipeline.
