@@ -4,6 +4,7 @@ using AdminAuthAsp.Services;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using QRCoder;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -53,6 +54,33 @@ using (var scope = app.Services.CreateScope())
         foreach (var product in productsWithoutCode)
         {
             product.ProductCode = $"PRD-{Guid.NewGuid().ToString("N")[..8].ToUpperInvariant()}";
+        }
+        db.SaveChanges();
+    }
+
+    // Backfill QrCodePath for any existing products without one
+    var productsWithoutQr = db.Products
+        .Where(p => string.IsNullOrEmpty(p.QrCodePath))
+        .ToList();
+
+    if (productsWithoutQr.Count > 0)
+    {
+        var qrFolder = Path.Combine(app.Environment.WebRootPath, "uploads", "qrcodes");
+        Directory.CreateDirectory(qrFolder);
+
+        using var qrGenerator = new QRCodeGenerator();
+        foreach (var product in productsWithoutQr)
+        {
+            var productUrl = $"https://localhost:7109/product/{product.Id}";
+            using var qrCodeData = qrGenerator.CreateQrCode(productUrl, QRCodeGenerator.ECCLevel.Q);
+            var qrCode = new PngByteQRCode(qrCodeData);
+            var qrBytes = qrCode.GetGraphic(10);
+
+            var fileName = $"{product.ProductCode}.png";
+            var filePath = Path.Combine(qrFolder, fileName);
+            File.WriteAllBytes(filePath, qrBytes);
+
+            product.QrCodePath = $"/uploads/qrcodes/{fileName}";
         }
         db.SaveChanges();
     }

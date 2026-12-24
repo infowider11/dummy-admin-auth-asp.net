@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.EntityFrameworkCore;
+using QRCoder;
 
 namespace AdminAuthAsp.Controllers;
 
@@ -81,6 +82,9 @@ public class ProductController : Controller
         };
 
         _db.Products.Add(product);
+        await _db.SaveChangesAsync();
+
+        product.QrCodePath = await GenerateQrCodeAsync(product);
         await _db.SaveChangesAsync();
 
         TempData["SuccessMessage"] = $"Product '{product.Name}' created successfully.";
@@ -350,6 +354,16 @@ public class ProductController : Controller
                 }
 
                 await _db.SaveChangesAsync();
+
+                var importedProducts = _db.Products.Local.ToList();
+                foreach (var prod in importedProducts)
+                {
+                    if (string.IsNullOrEmpty(prod.QrCodePath))
+                    {
+                        prod.QrCodePath = await GenerateQrCodeAsync(prod);
+                    }
+                }
+                await _db.SaveChangesAsync();
             }
 
             return Json(new { success = true, message = $"{importedCount} product(s) imported successfully." });
@@ -359,6 +373,29 @@ public class ProductController : Controller
             var innerMessage = ex.InnerException?.Message ?? ex.Message;
             return Json(new { success = false, message = $"Upload failed: {innerMessage}" });
         }
+    }
+
+    private async Task<string> GenerateQrCodeAsync(Product product)
+    {
+        var productUrl = Url.Action(
+            "Product",
+            "Home",
+            new { id = product.Id },
+            Request.Scheme) ?? $"/product/{product.Id}";
+
+        using var qrGenerator = new QRCodeGenerator();
+        using var qrCodeData = qrGenerator.CreateQrCode(productUrl, QRCodeGenerator.ECCLevel.Q);
+        var qrCode = new PngByteQRCode(qrCodeData);
+        var qrBytes = qrCode.GetGraphic(10);
+
+        var qrFolder = Path.Combine(_env.WebRootPath, "uploads", "qrcodes");
+        Directory.CreateDirectory(qrFolder);
+
+        var fileName = $"{product.ProductCode}.png";
+        var filePath = Path.Combine(qrFolder, fileName);
+        await System.IO.File.WriteAllBytesAsync(filePath, qrBytes);
+
+        return $"/uploads/qrcodes/{fileName}";
     }
 
     private static string GenerateProductCode()

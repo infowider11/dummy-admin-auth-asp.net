@@ -72,6 +72,7 @@
                         <tr>
                             <th>#</th>
                             <th>Product ID</th>
+                            <th>QR Code</th>
                             <th>Images</th>
                             <th>Name</th>
                             <th>Category</th>
@@ -88,6 +89,21 @@
                                 <td>@product.Id</td>
                                 <td><span class="badge bg-light text-dark border">@product.ProductCode</span></td>
                                 <td>
+                                    @if (!string.IsNullOrWhiteSpace(product.QrCodePath))
+                                    {
+                                        <img src="@product.QrCodePath"
+                                             alt="QR @product.ProductCode"
+                                             class="border rounded"
+                                             style="width: 40px; height: 40px; cursor: pointer;"
+                                             title="Click to view QR Code"
+                                             onclick="openPreviewModal('@product.QrCodePath', 'QR Code - @product.ProductCode', true)" />
+                                    }
+                                    else
+                                    {
+                                        <span class="text-muted small">-</span>
+                                    }
+                                </td>
+                                <td>
                                     @if (product.Images.Count > 0)
                                     {
                                         <div class="d-flex align-items-center gap-1">
@@ -96,7 +112,9 @@
                                                 <img src="@img.ImagePath"
                                                      alt="@product.Name"
                                                      class="rounded object-fit-cover border"
-                                                     style="width: 38px; height: 38px;" />
+                                                     style="width: 38px; height: 38px; cursor: pointer;"
+                                                     title="Click to view image"
+                                                     onclick="openPreviewModal('@img.ImagePath', '@product.Name.Replace("'", "\\'")', false)" />
                                             }
                                             @if (product.Images.Count > 3)
                                             {
@@ -154,8 +172,40 @@
     </div>
 </div>
 
+<!-- Image / QR Preview Modal -->
+<div class="modal fade" id="previewModal" tabindex="-1" aria-labelledby="previewModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title text-truncate" id="previewModalLabel">Preview</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body text-center p-4">
+                <img id="previewModalImage" src="" alt="Preview" class="img-fluid rounded border" style="max-height: 420px; object-fit: contain;" />
+            </div>
+            <div class="modal-footer">
+                <a id="previewDownloadBtn" href="#" download class="btn btn-primary btn-sm d-none">Download QR</a>
+                <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
+
 @section Scripts {
     <script>
+        function openPreviewModal(src, title, isQr) {
+            document.getElementById('previewModalImage').src = src;
+            document.getElementById('previewModalLabel').textContent = title;
+            const downloadBtn = document.getElementById('previewDownloadBtn');
+            if (isQr) {
+                downloadBtn.href = src;
+                downloadBtn.classList.remove('d-none');
+            } else {
+                downloadBtn.classList.add('d-none');
+            }
+            const modal = new bootstrap.Modal(document.getElementById('previewModal'));
+            modal.show();
+        }
         document.getElementById('bulkUploadForm')?.addEventListener('submit', async function (e) {
             e.preventDefault();
 

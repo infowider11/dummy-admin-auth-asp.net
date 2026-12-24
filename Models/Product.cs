@@ -11,6 +11,9 @@ public class Product
     [MaxLength(50)]
     public string ProductCode { get; set; } = string.Empty;
 
+    [MaxLength(255)]
+    public string? QrCodePath { get; set; }
+
     [Required]
     [MaxLength(500)]
     public string Name { get; set; } = string.Empty;
