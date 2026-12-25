@@ -1,0 +1,217 @@
+@{
+    Layout = "~/Views/Shared/_AdminLayout.cshtml";
+    ViewData["Title"] = "QR Scanner";
+}
+
+<div class="row g-4">
+    <!-- Scanner Controls -->
+    <div class="col-lg-5">
+        <div class="card border-0 shadow-sm">
+            <div class="card-body p-4">
+                <h1 class="h4 fw-bold mb-1">Product QR Scanner</h1>
+                <p class="text-muted small mb-4">Scan with camera, upload a QR image, or enter the code manually</p>
+
+                <!-- 1. Camera Scanner -->
+                <div class="mb-4">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span class="fw-semibold small">1. Camera Scanner</span>
+                        <div class="d-flex gap-2">
+                            <button id="startCameraBtn" type="button" class="btn btn-primary btn-sm">Start Camera</button>
+                            <button id="stopCameraBtn" type="button" class="btn btn-outline-secondary btn-sm d-none">Stop Camera</button>
+                        </div>
+                    </div>
+                    <div id="qrReader" class="border rounded bg-light" style="min-height: 220px;"></div>
+                </div>
+
+                <!-- 2. Upload QR Image -->
+                <div class="mb-4">
+                    <label for="qrImageInput" class="form-label fw-semibold small">2. Upload QR Code Image</label>
+                    <input type="file" id="qrImageInput" accept="image/*" class="form-control form-control-sm" />
+                </div>
+
+                <!-- 3. Manual Entry -->
+                <div>
+                    <label for="manualCodeInput" class="form-label fw-semibold small">3. Enter QR Code Manually</label>
+                    <div class="input-group input-group-sm">
+                        <input type="text" id="manualCodeInput" class="form-control" placeholder="e.g. PRD-A1B2C3D4" />
+                        <button id="manualSearchBtn" type="button" class="btn btn-success fw-semibold">Search</button>
+                    </div>
+                </div>
+
+                <div id="scannerAlert" class="alert d-none mt-3 mb-0" role="alert"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Scanned Product Details -->
+    <div class="col-lg-7">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-body p-4">
+                <h2 class="h5 fw-bold mb-3">Product Details</h2>
+
+                <div id="emptyState" class="text-muted py-5 text-center">
+                    Scan or enter a product QR code to view its full details here.
+                </div>
+
+                <div id="productDetailCard" class="d-none">
+                    <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
+                        <div>
+                            <span id="detailCode" class="badge bg-light text-dark border me-1"></span>
+                            <span id="detailCategory" class="badge bg-secondary me-1"></span>
+                            <span id="detailStatus" class="badge"></span>
+                        </div>
+                        <a id="detailEditLink" href="#" class="btn btn-outline-primary btn-sm">Edit Product</a>
+                    </div>
+
+                    <h3 id="detailName" class="h4 fw-bold mb-2"></h3>
+
+                    <div class="d-flex align-items-baseline gap-3 mb-3">
+                        <span id="detailPrice" class="fs-4 fw-bold text-primary"></span>
+                        <span id="detailMrp" class="text-muted text-decoration-line-through"></span>
+                        <span id="detailStock" class="badge bg-info text-dark"></span>
+                    </div>
+
+                    <p id="detailDescription" class="text-muted small mb-4"></p>
+
+                    <div id="detailImages" class="d-flex flex-wrap gap-2"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+    <script>
+        const html5QrCode = new Html5Qrcode("qrReader");
+        let cameraRunning = false;
+
+        function showAlert(message, isError = true) {
+            const alertBox = document.getElementById("scannerAlert");
+            alertBox.textContent = message;
+            alertBox.className = isError ? "alert alert-danger mt-3 mb-0" : "alert alert-success mt-3 mb-0";
+        }
+
+        function hideAlert() {
+            document.getElementById("scannerAlert").className = "alert d-none mt-3 mb-0";
+        }
+
+        async function lookupProduct(code) {
+            hideAlert();
+            try {
+                const res = await fetch(`/admin/products/lookup?code=${encodeURIComponent(code)}`);
+                const data = await res.json();
+
+                if (!data.success) {
+                    showAlert(data.message, true);
+                    document.getElementById("productDetailCard").classList.add("d-none");
+                    document.getElementById("emptyState").classList.remove("d-none");
+                    return;
+                }
+
+                const p = data.product;
+                document.getElementById("emptyState").classList.add("d-none");
+                document.getElementById("productDetailCard").classList.remove("d-none");
+
+                document.getElementById("detailCode").textContent = p.productCode;
+                document.getElementById("detailCategory").textContent = p.categoryName;
+
+                const statusEl = document.getElementById("detailStatus");
+                statusEl.textContent = p.isActive ? "Active" : "Inactive";
+                statusEl.className = p.isActive ? "badge bg-success" : "badge bg-danger";
+
+                document.getElementById("detailEditLink").href = `/admin/products/edit/${p.id}`;
+                document.getElementById("detailName").textContent = p.name;
+                document.getElementById("detailPrice").textContent = `Price: ${p.price}`;
+                document.getElementById("detailMrp").textContent = `MRP: ${p.mrp}`;
+                document.getElementById("detailStock").textContent = `Stock: ${p.stockQuantity}`;
+                document.getElementById("detailDescription").textContent = p.description || "No description available.";
+
+                const imagesDiv = document.getElementById("detailImages");
+                imagesDiv.innerHTML = "";
+                if (p.images && p.images.length > 0) {
+                    p.images.forEach(src => {
+                        const img = document.createElement("img");
+                        img.src = src;
+                        img.alt = p.name;
+                        img.className = "rounded border object-fit-cover";
+                        img.style.width = "90px";
+                        img.style.height = "90px";
+                        imagesDiv.appendChild(img);
+                    });
+                }
+
+                showAlert(`Scanned: ${p.productCode}`, false);
+            } catch (err) {
+                showAlert("Failed to look up product details.", true);
+            }
+        }
+
+        // 1. Camera Start / Stop
+        document.getElementById("startCameraBtn").addEventListener("click", async () => {
+            hideAlert();
+            try {
+                await html5QrCode.start(
+                    { facingMode: "environment" },
+                    { fps: 10, qrbox: { width: 220, height: 220 } },
+                    async (decodedText) => {
+                        await lookupProduct(decodedText);
+                        if (cameraRunning) {
+                            await html5QrCode.stop();
+                            cameraRunning = false;
+                            document.getElementById("startCameraBtn").classList.remove("d-none");
+                            document.getElementById("stopCameraBtn").classList.add("d-none");
+                        }
+                    }
+                );
+                cameraRunning = true;
+                document.getElementById("startCameraBtn").classList.add("d-none");
+                document.getElementById("stopCameraBtn").classList.remove("d-none");
+            } catch (err) {
+                showAlert("Unable to access camera. Please allow camera permissions or use HTTPS.", true);
+            }
+        });
+
+        document.getElementById("stopCameraBtn").addEventListener("click", async () => {
+            if (cameraRunning) {
+                await html5QrCode.stop();
+                cameraRunning = false;
+            }
+            document.getElementById("startCameraBtn").classList.remove("d-none");
+            document.getElementById("stopCameraBtn").classList.add("d-none");
+        });
+
+        // 2. Upload QR Code Image
+        document.getElementById("qrImageInput").addEventListener("change", async (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+
+            hideAlert();
+            try {
+                if (cameraRunning) {
+                    await html5QrCode.stop();
+                    cameraRunning = false;
+                    document.getElementById("startCameraBtn").classList.remove("d-none");
+                    document.getElementById("stopCameraBtn").classList.add("d-none");
+                }
+                const decodedText = await html5QrCode.scanFile(file, true);
+                await lookupProduct(decodedText);
+            } catch (err) {
+                showAlert("Could not detect a valid QR code in the uploaded image.", true);
+            }
+        });
+
+        // 3. Manual Search
+        document.getElementById("manualSearchBtn").addEventListener("click", () => {
+            const code = document.getElementById("manualCodeInput").value;
+            lookupProduct(code);
+        });
+
+        document.getElementById("manualCodeInput").addEventListener("keydown", (e) => {
+            if (e.key === "Enter") {
+                e.preventDefault();
+                lookupProduct(e.target.value);
+            }
+        });
+    </script>
+}

@@ -71,8 +71,8 @@ using (var scope = app.Services.CreateScope())
         using var qrGenerator = new QRCodeGenerator();
         foreach (var product in productsWithoutQr)
         {
-            var productUrl = $"https://localhost:7109/product/{product.Id}";
-            using var qrCodeData = qrGenerator.CreateQrCode(productUrl, QRCodeGenerator.ECCLevel.Q);
+            var qrContent = product.ProductCode;
+            using var qrCodeData = qrGenerator.CreateQrCode(qrContent, QRCodeGenerator.ECCLevel.Q);
             var qrCode = new PngByteQRCode(qrCodeData);
             var qrBytes = qrCode.GetGraphic(10);
 

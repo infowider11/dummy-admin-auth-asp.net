@@ -230,6 +230,68 @@ public class ProductController : Controller
         return RedirectToAction(nameof(Index));
     }
 
+    // GET: /admin/scanner
+    [HttpGet("admin/scanner")]
+    public IActionResult Scanner()
+    {
+        return View();
+    }
+
+    // GET: /admin/products/lookup?code=PRD-XXXXXXXX
+    [HttpGet("admin/products/lookup")]
+    public async Task<IActionResult> LookupByCode(string? code)
+    {
+        if (string.IsNullOrWhiteSpace(code))
+        {
+            return Json(new { success = false, message = "Please enter or scan a valid QR code." });
+        }
+
+        var normalizedCode = code.Trim().ToUpperInvariant();
+        Product? product = null;
+
+        if (Uri.TryCreate(code.Trim(), UriKind.Absolute, out var uri))
+        {
+            var lastSegment = uri.Segments.LastOrDefault()?.TrimEnd('/');
+            if (int.TryParse(lastSegment, out var productId))
+            {
+                product = await _db.Products
+                    .Include(p => p.Category)
+                    .Include(p => p.Images)
+                    .FirstOrDefaultAsync(p => p.Id == productId);
+            }
+        }
+
+        product ??= await _db.Products
+            .Include(p => p.Category)
+            .Include(p => p.Images)
+            .FirstOrDefaultAsync(p => p.ProductCode.ToUpper() == normalizedCode);
+
+        if (product is null)
+        {
+            return Json(new { success = false, message = $"No product found for code '{code.Trim()}'." });
+        }
+
+        return Json(new
+        {
+            success = true,
+            product = new
+            {
+                id = product.Id,
+                productCode = product.ProductCode,
+                name = product.Name,
+                description = product.Description,
+                categoryName = product.Category?.Name ?? "Uncategorized",
+                price = product.Price.ToString("0.00"),
+                mrp = product.Mrp.ToString("0.00"),
+                stockQuantity = product.StockQuantity,
+                lowStockThreshold = product.LowStockThreshold,
+                isActive = product.IsActive,
+                qrCodePath = product.QrCodePath,
+                images = product.Images.Select(i => i.ImagePath).ToList()
+            }
+        });
+    }
+
     // GET: /admin/products/sample-excel
     [HttpGet("admin/products/sample-excel")]
     public IActionResult DownloadSampleExcel()
@@ -377,14 +439,10 @@ public class ProductController : Controller
 
     private async Task<string> GenerateQrCodeAsync(Product product)
     {
-        var productUrl = Url.Action(
-            "Product",
-            "Home",
-            new { id = product.Id },
-            Request.Scheme) ?? $"/product/{product.Id}";
+        var qrContent = product.ProductCode;
 
         using var qrGenerator = new QRCodeGenerator();
-        using var qrCodeData = qrGenerator.CreateQrCode(productUrl, QRCodeGenerator.ECCLevel.Q);
+        using var qrCodeData = qrGenerator.CreateQrCode(qrContent, QRCodeGenerator.ECCLevel.Q);
         var qrCode = new PngByteQRCode(qrCodeData);
         var qrBytes = qrCode.GetGraphic(10);
 
