@@ -30,6 +30,13 @@ public class User
 
     public bool IsActive { get; set; } = true;
 
+    public bool EmailVerified { get; set; } = false;
+
+    [MaxLength(100)]
+    public string? EmailVerificationToken { get; set; }
+
+    public DateTime? EmailVerificationTokenExpiry { get; set; }
+
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;

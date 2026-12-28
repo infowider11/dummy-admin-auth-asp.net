@@ -17,12 +17,28 @@ public class EmailService
 
     public async Task SendPasswordResetEmailAsync(string toEmail, string resetLink)
     {
+        await SendEmailAsync(
+            toEmail,
+            "Reset Your Password",
+            $"Click the link below to reset your password (valid for 1 hour):\n\n{resetLink}");
+    }
+
+    public async Task SendEmailVerificationAsync(string toEmail, string verificationLink)
+    {
+        await SendEmailAsync(
+            toEmail,
+            "Verify Your Email Address",
+            $"Welcome! Click the link below to verify your email address (valid for 24 hours):\n\n{verificationLink}");
+    }
+
+    private async Task SendEmailAsync(string toEmail, string subject, string body)
+    {
         var host = _config["EmailSettings:Host"];
         var fromEmail = _config["EmailSettings:FromEmail"] ?? "noreply@adminauthasp.local";
 
         if (string.IsNullOrWhiteSpace(host))
         {
-            _logger.LogWarning("SMTP Host is not configured in appsettings.json. Password reset link for {Email}: {ResetLink}", toEmail, resetLink);
+            _logger.LogWarning("SMTP Host is not configured in appsettings.json. Email ({Subject}) for {Email}: {Body}", subject, toEmail, body);
             return;
         }
 
@@ -34,11 +50,8 @@ public class EmailService
         var message = new MimeMessage();
         message.From.Add(MailboxAddress.Parse(fromEmail));
         message.To.Add(MailboxAddress.Parse(toEmail));
-        message.Subject = "Reset Your Password";
-        message.Body = new TextPart("plain")
-        {
-            Text = $"Click the link below to reset your password (valid for 1 hour):\n\n{resetLink}"
-        };
+        message.Subject = subject;
+        message.Body = new TextPart("plain") { Text = body };
 
         var socketOption = port == 465
             ? SecureSocketOptions.SslOnConnect

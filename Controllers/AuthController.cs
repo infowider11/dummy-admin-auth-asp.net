@@ -18,8 +18,7 @@ public class AuthController : Controller
         _db = db;
     }
 
-    // GET: / and /admin/login
-    [HttpGet("")]
+    // GET: /admin/login
     [HttpGet("admin/login")]
     public IActionResult Login()
     {

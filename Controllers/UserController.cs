@@ -1,0 +1,305 @@
+using System.Security.Claims;
+using System.Security.Cryptography;
+using AdminAuthAsp.Data;
+using AdminAuthAsp.Models;
+using AdminAuthAsp.Services;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+
+namespace AdminAuthAsp.Controllers;
+
+public class UserController : Controller
+{
+    private readonly AppDbContext _db;
+    private readonly IWebHostEnvironment _env;
+    private readonly EmailService _emailService;
+    private readonly ILogger<UserController> _logger;
+
+    public UserController(
+        AppDbContext db,
+        IWebHostEnvironment env,
+        EmailService emailService,
+        ILogger<UserController> logger)
+    {
+        _db = db;
+        _env = env;
+        _emailService = emailService;
+        _logger = logger;
+    }
+
+    // GET: /register
+    [HttpGet("register")]
+    public IActionResult Register()
+    {
+        return View(new RegisterViewModel());
+    }
+
+    // POST: /register
+    [HttpPost("register")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Register(RegisterViewModel model)
+    {
+        if (!ModelState.IsValid)
+        {
+            return View(model);
+        }
+
+        var email = model.Email.Trim().ToLowerInvariant();
+        var exists = await _db.Users.AnyAsync(u => u.Email.ToLower() == email);
+        if (exists)
+        {
+            ModelState.AddModelError(nameof(model.Email), "An account with this email already exists.");
+            return View(model);
+        }
+
+        var hasher = new PasswordHasher<User>();
+        var user = new User
+        {
+            FullName = model.FullName.Trim(),
+            Email = email,
+            ContactNumber = model.ContactNumber.Trim(),
+            IsActive = true,
+            EmailVerified = false,
+            EmailVerificationToken = Convert.ToHexString(RandomNumberGenerator.GetBytes(32)),
+            EmailVerificationTokenExpiry = DateTime.UtcNow.AddHours(24),
+            CreatedAt = DateTime.UtcNow,
+            UpdatedAt = DateTime.UtcNow
+        };
+        user.PasswordHash = hasher.HashPassword(user, model.Password);
+
+        _db.Users.Add(user);
+        await _db.SaveChangesAsync();
+
+        var verifyLink = Url.Action(
+            "VerifyEmail",
+            "User",
+            new { token = user.EmailVerificationToken, email = user.Email },
+            Request.Scheme);
+
+        if (!string.IsNullOrEmpty(verifyLink))
+        {
+            _logger.LogInformation("Register: Sending verification email to {Email} with link {VerifyLink}", user.Email, verifyLink);
+            await _emailService.SendEmailVerificationAsync(user.Email, verifyLink);
+        }
+
+        ViewData["SuccessMessage"] = "Registration successful! Please check your email to verify your account before logging in.";
+        return View(new RegisterViewModel());
+    }
+
+    // GET: /verify-email
+    [HttpGet("verify-email")]
+    public async Task<IActionResult> VerifyEmail(string? token, string? email)
+    {
+        if (string.IsNullOrWhiteSpace(token) || string.IsNullOrWhiteSpace(email))
+        {
+            ViewData["ErrorMessage"] = "Invalid verification link.";
+            return View();
+        }
+
+        var normalizedEmail = email.Trim().ToLowerInvariant();
+        var user = await _db.Users.FirstOrDefaultAsync(u => u.Email.ToLower() == normalizedEmail);
+
+        if (user is null ||
+            user.EmailVerificationToken != token ||
+            user.EmailVerificationTokenExpiry is null ||
+            user.EmailVerificationTokenExpiry <= DateTime.UtcNow)
+        {
+            ViewData["ErrorMessage"] = "Invalid or expired verification link.";
+            return View();
+        }
+
+        user.EmailVerified = true;
+        user.EmailVerificationToken = null;
+        user.EmailVerificationTokenExpiry = null;
+        user.UpdatedAt = DateTime.UtcNow;
+
+        await _db.SaveChangesAsync();
+
+        ViewData["SuccessMessage"] = "Your email has been verified successfully! You can now sign in.";
+        return View();
+    }
+
+    // GET: / and /login
+    [HttpGet("")]
+    [HttpGet("login")]
+    public IActionResult Login()
+    {
+        return View(new LoginViewModel());
+    }
+
+    // POST: /login
+    [HttpPost("login")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Login(LoginViewModel model)
+    {
+        if (!ModelState.IsValid)
+        {
+            return View(model);
+        }
+
+        var email = model.Email.Trim().ToLowerInvariant();
+        var user = await _db.Users.FirstOrDefaultAsync(u => u.Email.ToLower() == email);
+
+        if (user is null)
+        {
+            ModelState.AddModelError(string.Empty, "Invalid email or password.");
+            return View(model);
+        }
+
+        var hasher = new PasswordHasher<User>();
+        var result = hasher.VerifyHashedPassword(user, user.PasswordHash, model.Password);
+
+        if (result == PasswordVerificationResult.Failed)
+        {
+            ModelState.AddModelError(string.Empty, "Invalid email or password.");
+            return View(model);
+        }
+
+        if (!user.IsActive)
+        {
+            ModelState.AddModelError(string.Empty, "Your account has been deactivated. Please contact the administrator.");
+            return View(model);
+        }
+
+        if (!user.EmailVerified)
+        {
+            ModelState.AddModelError(string.Empty, "Please verify your email address before logging in.");
+            return View(model);
+        }
+
+        var claims = new List<Claim>
+        {
+            new(ClaimTypes.NameIdentifier, user.Id.ToString()),
+            new(ClaimTypes.Name, user.FullName),
+            new(ClaimTypes.Email, user.Email),
+            new(ClaimTypes.Role, "User"),
+            new("ProfileImage", user.ProfileImagePath ?? string.Empty)
+        };
+
+        var identity = new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme);
+        var authProperties = new AuthenticationProperties
+        {
+            IsPersistent = model.RememberMe
+        };
+
+        await HttpContext.SignInAsync(
+            CookieAuthenticationDefaults.AuthenticationScheme,
+            new ClaimsPrincipal(identity),
+            authProperties);
+
+        return RedirectToAction(nameof(Profile));
+    }
+
+    // GET: /profile
+    [Authorize(Roles = "User")]
+    [HttpGet("profile")]
+    public async Task<IActionResult> Profile()
+    {
+        var userIdClaim = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (!int.TryParse(userIdClaim, out var userId))
+        {
+            return RedirectToAction(nameof(Login));
+        }
+
+        var user = await _db.Users.FindAsync(userId);
+        if (user is null)
+        {
+            return RedirectToAction(nameof(Login));
+        }
+
+        var model = new ProfileViewModel
+        {
+            FullName = user.FullName,
+            Email = user.Email,
+            ContactNumber = user.ContactNumber ?? string.Empty,
+            ExistingProfileImagePath = user.ProfileImagePath
+        };
+
+        return View(model);
+    }
+
+    // POST: /profile
+    [Authorize(Roles = "User")]
+    [HttpPost("profile")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Profile(ProfileViewModel model)
+    {
+        var userIdClaim = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (!int.TryParse(userIdClaim, out var userId))
+        {
+            return RedirectToAction(nameof(Login));
+        }
+
+        var user = await _db.Users.FindAsync(userId);
+        if (user is null)
+        {
+            return RedirectToAction(nameof(Login));
+        }
+
+        model.Email = user.Email;
+        model.ExistingProfileImagePath = user.ProfileImagePath;
+
+        if (!ModelState.IsValid)
+        {
+            return View(model);
+        }
+
+        if (model.ProfileImage is not null && model.ProfileImage.Length > 0)
+        {
+            var allowedExtensions = new[] { ".jpg", ".jpeg", ".png", ".webp" };
+            var extension = Path.GetExtension(model.ProfileImage.FileName).ToLowerInvariant();
+            if (!allowedExtensions.Contains(extension))
+            {
+                ModelState.AddModelError(nameof(model.ProfileImage), "Only .jpg, .jpeg, .png, and .webp images are allowed.");
+                return View(model);
+            }
+
+            var uploadsFolder = Path.Combine(_env.WebRootPath, "uploads", "profiles");
+            Directory.CreateDirectory(uploadsFolder);
+
+            var fileName = $"user_{user.Id}_{Guid.NewGuid():N}{extension}";
+            var filePath = Path.Combine(uploadsFolder, fileName);
+
+            await using var stream = new FileStream(filePath, FileMode.Create);
+            await model.ProfileImage.CopyToAsync(stream);
+
+            user.ProfileImagePath = $"/uploads/profiles/{fileName}";
+            model.ExistingProfileImagePath = user.ProfileImagePath;
+        }
+
+        user.FullName = model.FullName.Trim();
+        user.ContactNumber = model.ContactNumber.Trim();
+        user.UpdatedAt = DateTime.UtcNow;
+
+        await _db.SaveChangesAsync();
+
+        var claims = new List<Claim>
+        {
+            new(ClaimTypes.NameIdentifier, user.Id.ToString()),
+            new(ClaimTypes.Name, user.FullName),
+            new(ClaimTypes.Email, user.Email),
+            new(ClaimTypes.Role, "User"),
+            new("ProfileImage", user.ProfileImagePath ?? string.Empty)
+        };
+        var identity = new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme);
+        await HttpContext.SignInAsync(
+            CookieAuthenticationDefaults.AuthenticationScheme,
+            new ClaimsPrincipal(identity));
+
+        ViewData["SuccessMessage"] = "Profile updated successfully.";
+        return View(model);
+    }
+
+    // POST: /logout
+    [HttpPost("logout")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Logout()
+    {
+        await HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+        return RedirectToAction(nameof(Login));
+    }
+}
