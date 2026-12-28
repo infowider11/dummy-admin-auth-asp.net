@@ -20,7 +20,7 @@ public class EmailService
         await SendEmailAsync(
             toEmail,
             "Reset Your Password",
-            $"Click the link below to reset your password (valid for 1 hour):\n\n{resetLink}");
+            $"Click the link below to reset your password (valid for 30 minutes):\n\n{resetLink}");
     }
 
     public async Task SendEmailVerificationAsync(string toEmail, string verificationLink)

@@ -294,6 +294,112 @@ public class UserController : Controller
         return View(model);
     }
 
+    // GET: /forgot-password
+    [HttpGet("forgot-password")]
+    public IActionResult ForgotPassword()
+    {
+        return View(new ForgotPasswordViewModel());
+    }
+
+    // POST: /forgot-password
+    [HttpPost("forgot-password")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> ForgotPassword(ForgotPasswordViewModel model)
+    {
+        if (!ModelState.IsValid)
+        {
+            return View(model);
+        }
+
+        var email = model.Email.Trim().ToLowerInvariant();
+        var user = await _db.Users.FirstOrDefaultAsync(u => u.Email.ToLower() == email);
+
+        if (user is null)
+        {
+            ModelState.AddModelError(nameof(model.Email), "No account found with this email address.");
+            return View(model);
+        }
+
+        user.ResetPasswordToken = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
+        user.ResetPasswordTokenExpiry = DateTime.UtcNow.AddMinutes(30);
+        user.UpdatedAt = DateTime.UtcNow;
+        await _db.SaveChangesAsync();
+
+        var resetLink = Url.Action(
+            "ResetPassword",
+            "User",
+            new { token = user.ResetPasswordToken, email = user.Email },
+            Request.Scheme);
+
+        if (!string.IsNullOrEmpty(resetLink))
+        {
+            _logger.LogInformation("ForgotPassword: Sending reset email to {Email} with link {ResetLink}", user.Email, resetLink);
+            try
+            {
+                await _emailService.SendPasswordResetEmailAsync(user.Email, resetLink);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "ForgotPassword: Failed to send reset email to {Email}", user.Email);
+                ModelState.AddModelError(string.Empty, $"Failed to send email: {ex.Message}");
+                return View(model);
+            }
+        }
+
+        ViewData["SuccessMessage"] = "A password reset link has been sent to your email address.";
+        return View(new ForgotPasswordViewModel());
+    }
+
+    // GET: /reset-password
+    [HttpGet("reset-password")]
+    public IActionResult ResetPassword(string? token, string? email)
+    {
+        if (string.IsNullOrWhiteSpace(token) || string.IsNullOrWhiteSpace(email))
+        {
+            return RedirectToAction(nameof(Login));
+        }
+
+        return View(new ResetPasswordViewModel
+        {
+            Token = token,
+            Email = email
+        });
+    }
+
+    // POST: /reset-password
+    [HttpPost("reset-password")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> ResetPassword(ResetPasswordViewModel model)
+    {
+        if (!ModelState.IsValid)
+        {
+            return View(model);
+        }
+
+        var email = model.Email.Trim().ToLowerInvariant();
+        var user = await _db.Users.FirstOrDefaultAsync(u => u.Email.ToLower() == email);
+
+        if (user is null ||
+            user.ResetPasswordToken != model.Token ||
+            user.ResetPasswordTokenExpiry is null ||
+            user.ResetPasswordTokenExpiry <= DateTime.UtcNow)
+        {
+            ModelState.AddModelError(string.Empty, "Invalid or expired password reset link.");
+            return View(model);
+        }
+
+        var hasher = new PasswordHasher<User>();
+        user.PasswordHash = hasher.HashPassword(user, model.NewPassword);
+        user.ResetPasswordToken = null;
+        user.ResetPasswordTokenExpiry = null;
+        user.UpdatedAt = DateTime.UtcNow;
+
+        await _db.SaveChangesAsync();
+
+        ViewData["SuccessMessage"] = "Your password has been reset successfully. You can now sign in.";
+        return View(model);
+    }
+
     // POST: /logout
     [HttpPost("logout")]
     [ValidateAntiForgeryToken]
