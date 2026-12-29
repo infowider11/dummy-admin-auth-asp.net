@@ -40,14 +40,16 @@
                         </div>
                     }
 
-                    <div class="flex-grow-1 border rounded bg-white d-flex align-items-center justify-content-center p-3" style="height: 400px;">
+                    <div id="mainImageContainer"
+                         class="flex-grow-1 border rounded bg-white d-flex align-items-center justify-content-center p-3 overflow-hidden position-relative"
+                         style="height: 400px; cursor: zoom-in;">
                         @if (!string.IsNullOrWhiteSpace(firstImage))
                         {
                             <img id="mainProductImage"
                                  src="@firstImage"
                                  alt="@Model.Name"
                                  class="img-fluid rounded"
-                                 style="max-height: 100%; max-width: 100%; object-fit: contain;" />
+                                 style="max-height: 100%; max-width: 100%; object-fit: contain; transition: transform 0.15s ease-out;" />
                         }
                         else
                         {
@@ -113,6 +115,24 @@
                 el.classList.remove('border-primary', 'border-2');
             });
             thumbEl.classList.add('border-primary', 'border-2');
+        }
+
+        const imageContainer = document.getElementById('mainImageContainer');
+        const mainImg = document.getElementById('mainProductImage');
+
+        if (imageContainer && mainImg) {
+            imageContainer.addEventListener('mousemove', (e) => {
+                const rect = imageContainer.getBoundingClientRect();
+                const x = ((e.clientX - rect.left) / rect.width) * 100;
+                const y = ((e.clientY - rect.top) / rect.height) * 100;
+                mainImg.style.transformOrigin = `${x}% ${y}%`;
+                mainImg.style.transform = 'scale(2)';
+            });
+
+            imageContainer.addEventListener('mouseleave', () => {
+                mainImg.style.transformOrigin = 'center center';
+                mainImg.style.transform = 'scale(1)';
+            });
         }
     </script>
 }
