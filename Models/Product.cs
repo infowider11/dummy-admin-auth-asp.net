@@ -37,6 +37,10 @@ public class Product
 
     public Category? Category { get; set; }
 
+    public int? BrandId { get; set; }
+
+    public Brand? Brand { get; set; }
+
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;

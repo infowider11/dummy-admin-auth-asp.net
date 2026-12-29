@@ -33,6 +33,14 @@
                     </div>
 
                     <div class="mb-3">
+                        <label asp-for="BrandId" class="form-label fw-medium">Brand</label>
+                        <select asp-for="BrandId" asp-items="Model.Brands" class="form-select">
+                            <option value="">-- Select Brand --</option>
+                        </select>
+                        <span asp-validation-for="BrandId" class="text-danger small"></span>
+                    </div>
+
+                    <div class="mb-3">
                         <label asp-for="Name" class="form-label fw-medium">Product Name</label>
                         <input asp-for="Name" class="form-control" />
                         <span asp-validation-for="Name" class="text-danger small"></span>

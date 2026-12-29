@@ -76,6 +76,7 @@
                             <th>Images</th>
                             <th>Name</th>
                             <th>Category</th>
+                            <th>Brand</th>
                             <th>Price</th>
                             <th>MRP</th>
                             <th>Status</th>
@@ -129,6 +130,7 @@
                                 </td>
                                 <td class="fw-medium">@product.Name</td>
                                 <td>@(product.Category?.Name ?? "-")</td>
+                                <td>@(product.Brand?.Name ?? "-")</td>
                                 <td>@product.Price.ToString("0.00")</td>
                                 <td class="text-muted text-decoration-line-through">@product.Mrp.ToString("0.00")</td>
                                 <td>

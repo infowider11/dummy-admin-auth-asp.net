@@ -194,6 +194,105 @@ public class UserController : Controller
         return RedirectToAction(nameof(Profile));
     }
 
+    // GET: /inventory
+    [Authorize(Roles = "User")]
+    [HttpGet("inventory")]
+    public async Task<IActionResult> Inventory(string? search, int? categoryId, int? brandId, string? stockStatus, int page = 1)
+    {
+        const int pageSize = 8;
+        if (page < 1) page = 1;
+
+        var query = _db.Products
+            .Include(p => p.Category)
+            .Include(p => p.Brand)
+            .Include(p => p.Images)
+            .Where(p => p.IsActive && (p.Category == null || p.Category.IsActive));
+
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var term = search.Trim().ToLower();
+            query = query.Where(p =>
+                p.Name.ToLower().Contains(term) ||
+                p.ProductCode.ToLower().Contains(term) ||
+                (p.Description != null && p.Description.ToLower().Contains(term)));
+        }
+
+        if (categoryId.HasValue)
+        {
+            query = query.Where(p => p.CategoryId == categoryId.Value);
+        }
+
+        if (brandId.HasValue)
+        {
+            query = query.Where(p => p.BrandId == brandId.Value);
+        }
+
+        if (!string.IsNullOrWhiteSpace(stockStatus))
+        {
+            query = stockStatus.ToLowerInvariant() switch
+            {
+                "instock" => query.Where(p => p.StockQuantity > p.LowStockThreshold),
+                "lowstock" => query.Where(p => p.StockQuantity > 0 && p.StockQuantity <= p.LowStockThreshold),
+                "outofstock" => query.Where(p => p.StockQuantity <= 0),
+                _ => query
+            };
+        }
+
+        var totalCount = await query.CountAsync();
+        var totalPages = Math.Max(1, (int)Math.Ceiling(totalCount / (double)pageSize));
+        if (page > totalPages) page = totalPages;
+
+        var products = await query
+            .OrderByDescending(p => p.CreatedAt)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .ToListAsync();
+
+        var categories = await _db.Categories
+            .Where(c => c.IsActive)
+            .OrderBy(c => c.Name)
+            .ToListAsync();
+
+        var brands = await _db.Brands
+            .Where(b => b.IsActive)
+            .OrderBy(b => b.Name)
+            .ToListAsync();
+
+        var model = new UserInventoryViewModel
+        {
+            Products = products,
+            Categories = categories,
+            Brands = brands,
+            Search = search,
+            CategoryId = categoryId,
+            BrandId = brandId,
+            StockStatus = stockStatus,
+            CurrentPage = page,
+            TotalPages = totalPages,
+            TotalCount = totalCount
+        };
+
+        return View(model);
+    }
+
+    // GET: /inventory/product/{id}
+    [Authorize(Roles = "User")]
+    [HttpGet("inventory/product/{id:int}")]
+    public async Task<IActionResult> ProductDetail(int id)
+    {
+        var product = await _db.Products
+            .Include(p => p.Category)
+            .Include(p => p.Images)
+            .FirstOrDefaultAsync(p => p.Id == id && p.IsActive);
+
+        if (product is null)
+        {
+            return NotFound();
+        }
+
+        return View(product);
+    }
+
     // GET: /profile
     [Authorize(Roles = "User")]
     [HttpGet("profile")]

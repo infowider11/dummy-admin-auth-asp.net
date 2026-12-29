@@ -16,7 +16,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261228054951_AddUserEmailVerification";
+    public override string LastMigrationId => "20261229074229_AddBrandsTable";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -63,6 +63,33 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("Admins");
             });
 
+        modelBuilder.Entity("AdminAuthAsp.Models.Brand", b =>
+            {
+                var id = b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("int");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("datetime2");
+
+                b.Property<bool>("IsActive")
+                    .HasColumnType("bit");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("nvarchar(100)");
+
+                b.Property<DateTime>("UpdatedAt")
+                    .HasColumnType("datetime2");
+
+                b.HasKey("Id");
+
+                b.ToTable("Brands");
+            });
+
         modelBuilder.Entity("AdminAuthAsp.Models.Category", b =>
             {
                 var id = b.Property<int>("Id")
@@ -105,6 +132,9 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("int");
 
                 SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<int?>("BrandId")
+                    .HasColumnType("int");
 
                 b.Property<int>("CategoryId")
                     .HasColumnType("int");
@@ -149,6 +179,8 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("datetime2");
 
                 b.HasKey("Id");
+
+                b.HasIndex("BrandId");
 
                 b.HasIndex("CategoryId");
 
@@ -244,11 +276,17 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
 
         modelBuilder.Entity("AdminAuthAsp.Models.Product", b =>
             {
+                b.HasOne("AdminAuthAsp.Models.Brand", "Brand")
+                    .WithMany()
+                    .HasForeignKey("BrandId");
+
                 b.HasOne("AdminAuthAsp.Models.Category", "Category")
                     .WithMany()
                     .HasForeignKey("CategoryId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
+
+                b.Navigation("Brand");
 
                 b.Navigation("Category");
             });

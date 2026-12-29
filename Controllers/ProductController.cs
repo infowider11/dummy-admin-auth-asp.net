@@ -27,6 +27,7 @@ public class ProductController : Controller
     {
         var products = await _db.Products
             .Include(p => p.Category)
+            .Include(p => p.Brand)
             .Include(p => p.Images)
             .OrderByDescending(p => p.CreatedAt)
             .ToListAsync();
@@ -40,7 +41,8 @@ public class ProductController : Controller
     {
         var model = new ProductViewModel
         {
-            Categories = await LoadCategoriesAsync()
+            Categories = await LoadCategoriesAsync(),
+            Brands = await LoadBrandsAsync()
         };
         return View(model);
     }
@@ -53,6 +55,7 @@ public class ProductController : Controller
         if (!ModelState.IsValid)
         {
             model.Categories = await LoadCategoriesAsync();
+            model.Brands = await LoadBrandsAsync();
             return View(model);
         }
 
@@ -60,6 +63,7 @@ public class ProductController : Controller
         if (!ModelState.IsValid)
         {
             model.Categories = await LoadCategoriesAsync();
+            model.Brands = await LoadBrandsAsync();
             return View(model);
         }
 
@@ -71,6 +75,7 @@ public class ProductController : Controller
             Price = model.Price,
             Mrp = model.Mrp,
             CategoryId = model.CategoryId!.Value,
+            BrandId = model.BrandId,
             IsActive = model.IsActive,
             CreatedAt = DateTime.UtcNow,
             UpdatedAt = DateTime.UtcNow,
@@ -113,6 +118,8 @@ public class ProductController : Controller
             Mrp = product.Mrp,
             CategoryId = product.CategoryId,
             Categories = await LoadCategoriesAsync(),
+            BrandId = product.BrandId,
+            Brands = await LoadBrandsAsync(),
             IsActive = product.IsActive,
             ExistingImages = product.Images
         };
@@ -139,6 +146,7 @@ public class ProductController : Controller
         if (!ModelState.IsValid)
         {
             model.Categories = await LoadCategoriesAsync();
+            model.Brands = await LoadBrandsAsync();
             return View(model);
         }
 
@@ -146,6 +154,7 @@ public class ProductController : Controller
         if (!ModelState.IsValid)
         {
             model.Categories = await LoadCategoriesAsync();
+            model.Brands = await LoadBrandsAsync();
             return View(model);
         }
 
@@ -163,6 +172,7 @@ public class ProductController : Controller
         product.Price = model.Price;
         product.Mrp = model.Mrp;
         product.CategoryId = model.CategoryId!.Value;
+        product.BrandId = model.BrandId;
         product.IsActive = model.IsActive;
         product.UpdatedAt = DateTime.UtcNow;
 
@@ -301,21 +311,24 @@ public class ProductController : Controller
 
         worksheet.Cell(1, 1).Value = "ProductName";
         worksheet.Cell(1, 2).Value = "CategoryName";
-        worksheet.Cell(1, 3).Value = "Price";
-        worksheet.Cell(1, 4).Value = "Mrp";
-        worksheet.Cell(1, 5).Value = "Images";
+        worksheet.Cell(1, 3).Value = "BrandName";
+        worksheet.Cell(1, 4).Value = "Price";
+        worksheet.Cell(1, 5).Value = "Mrp";
+        worksheet.Cell(1, 6).Value = "Images";
 
         worksheet.Cell(2, 1).Value = "Wireless Mouse";
         worksheet.Cell(2, 2).Value = "Electronics";
-        worksheet.Cell(2, 3).Value = 25.99;
-        worksheet.Cell(2, 4).Value = 35.00;
-        worksheet.Cell(2, 5).Value = "https://via.placeholder.com/400?text=Mouse1,https://via.placeholder.com/400?text=Mouse2";
+        worksheet.Cell(2, 3).Value = "Logitech";
+        worksheet.Cell(2, 4).Value = 25.99;
+        worksheet.Cell(2, 5).Value = 35.00;
+        worksheet.Cell(2, 6).Value = "https://via.placeholder.com/400?text=Mouse1,https://via.placeholder.com/400?text=Mouse2";
 
         worksheet.Cell(3, 1).Value = "Cotton T-Shirt";
         worksheet.Cell(3, 2).Value = "Clothing";
-        worksheet.Cell(3, 3).Value = 15.00;
-        worksheet.Cell(3, 4).Value = 20.00;
-        worksheet.Cell(3, 5).Value = "https://via.placeholder.com/400?text=Shirt1";
+        worksheet.Cell(3, 3).Value = "Nike";
+        worksheet.Cell(3, 4).Value = 15.00;
+        worksheet.Cell(3, 5).Value = 20.00;
+        worksheet.Cell(3, 6).Value = "https://via.placeholder.com/400?text=Shirt1";
 
         worksheet.Columns().AdjustToContents();
 
@@ -347,6 +360,8 @@ public class ProductController : Controller
         {
             var existingCategories = await _db.Categories
                 .ToDictionaryAsync(c => c.Name.Trim().ToLowerInvariant(), c => c);
+            var existingBrands = await _db.Brands
+                .ToDictionaryAsync(b => b.Name.Trim().ToLowerInvariant(), b => b);
 
             var importedCount = 0;
 
@@ -362,9 +377,10 @@ public class ProductController : Controller
                 {
                     var productName = worksheet.Cell(row, 1).GetString().Trim();
                     var categoryName = worksheet.Cell(row, 2).GetString().Trim();
-                    var priceParsed = decimal.TryParse(worksheet.Cell(row, 3).GetValue<string>(), out var price);
-                    var mrpParsed = decimal.TryParse(worksheet.Cell(row, 4).GetValue<string>(), out var mrp);
-                    var imagesRaw = worksheet.Cell(row, 5).GetString();
+                    var brandName = worksheet.Cell(row, 3).GetString().Trim();
+                    var priceParsed = decimal.TryParse(worksheet.Cell(row, 4).GetValue<string>(), out var price);
+                    var mrpParsed = decimal.TryParse(worksheet.Cell(row, 5).GetValue<string>(), out var mrp);
+                    var imagesRaw = worksheet.Cell(row, 6).GetString();
 
                     if (string.IsNullOrWhiteSpace(productName) ||
                         string.IsNullOrWhiteSpace(categoryName) ||
@@ -388,6 +404,26 @@ public class ProductController : Controller
                         existingCategories[categoryKey] = category;
                     }
 
+                    int? brandId = null;
+                    if (!string.IsNullOrWhiteSpace(brandName))
+                    {
+                        var brandKey = brandName.ToLowerInvariant();
+                        if (!existingBrands.TryGetValue(brandKey, out var brand))
+                        {
+                            brand = new Brand
+                            {
+                                Name = brandName,
+                                IsActive = true,
+                                CreatedAt = DateTime.UtcNow,
+                                UpdatedAt = DateTime.UtcNow
+                            };
+                            _db.Brands.Add(brand);
+                            await _db.SaveChangesAsync();
+                            existingBrands[brandKey] = brand;
+                        }
+                        brandId = brand.Id;
+                    }
+
                     var imageUrls = imagesRaw
                         .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
                         .Where(url => !string.IsNullOrWhiteSpace(url))
@@ -403,6 +439,7 @@ public class ProductController : Controller
                         ProductCode = GenerateProductCode(),
                         Name = productName,
                         CategoryId = category.Id,
+                        BrandId = brandId,
                         Price = price,
                         Mrp = mrp,
                         IsActive = true,
@@ -459,6 +496,19 @@ public class ProductController : Controller
     private static string GenerateProductCode()
     {
         return $"PRD-{Guid.NewGuid().ToString("N")[..8].ToUpperInvariant()}";
+    }
+
+    private async Task<List<SelectListItem>> LoadBrandsAsync()
+    {
+        return await _db.Brands
+            .Where(b => b.IsActive)
+            .OrderBy(b => b.Name)
+            .Select(b => new SelectListItem
+            {
+                Value = b.Id.ToString(),
+                Text = b.Name
+            })
+            .ToListAsync();
     }
 
     private async Task<List<SelectListItem>> LoadCategoriesAsync()

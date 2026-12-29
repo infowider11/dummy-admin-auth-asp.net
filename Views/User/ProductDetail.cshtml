@@ -1,0 +1,118 @@
+@model AdminAuthAsp.Models.Product
+@{
+    Layout = "~/Views/Shared/_UserLayout.cshtml";
+    ViewData["Title"] = Model.Name;
+    var firstImage = Model.Images.FirstOrDefault()?.ImagePath;
+}
+
+<nav aria-label="breadcrumb" class="mb-4">
+    <ol class="breadcrumb flex-nowrap overflow-hidden">
+        <li class="breadcrumb-item flex-shrink-0"><a href="/inventory">Inventory Management</a></li>
+        @if (Model.Category is not null)
+        {
+            <li class="breadcrumb-item flex-shrink-0">
+                <a href="/inventory?categoryId=@Model.CategoryId">@Model.Category.Name</a>
+            </li>
+        }
+        <li class="breadcrumb-item active text-truncate" aria-current="page" title="@Model.Name">@Model.Name</li>
+    </ol>
+</nav>
+
+<div class="card border-0 shadow-sm">
+    <div class="card-body p-4">
+        <div class="row g-4">
+            <!-- Amazon/Flipkart-style Image Gallery -->
+            <div class="col-md-6">
+                <div class="d-flex gap-3 align-items-start">
+                    @if (Model.Images.Count > 1)
+                    {
+                        <div class="d-flex flex-column gap-2 flex-shrink-0" style="width: 72px; max-height: 400px; overflow-y: auto;">
+                            @for (var i = 0; i < Model.Images.Count; i++)
+                            {
+                                var img = Model.Images[i];
+                                <img src="@img.ImagePath"
+                                     alt="@Model.Name thumbnail @(i + 1)"
+                                     class="rounded border thumb-img @(i == 0 ? "border-primary border-2" : "")"
+                                     style="width: 68px; height: 68px; object-fit: cover; cursor: pointer;"
+                                     onclick="selectMainImage(this, '@img.ImagePath')"
+                                     onmouseover="selectMainImage(this, '@img.ImagePath')" />
+                            }
+                        </div>
+                    }
+
+                    <div class="flex-grow-1 border rounded bg-white d-flex align-items-center justify-content-center p-3" style="height: 400px;">
+                        @if (!string.IsNullOrWhiteSpace(firstImage))
+                        {
+                            <img id="mainProductImage"
+                                 src="@firstImage"
+                                 alt="@Model.Name"
+                                 class="img-fluid rounded"
+                                 style="max-height: 100%; max-width: 100%; object-fit: contain;" />
+                        }
+                        else
+                        {
+                            <span class="text-muted">No Image Available</span>
+                        }
+                    </div>
+                </div>
+            </div>
+
+            <!-- Product Details (No Price Shown) -->
+            <div class="col-md-6 d-flex flex-column">
+                <div class="mb-2">
+                    <span class="badge bg-light text-dark border me-1">@Model.ProductCode</span>
+                    @if (Model.Category is not null)
+                    {
+                        <span class="badge bg-secondary">@Model.Category.Name</span>
+                    }
+                </div>
+
+                <h1 class="h3 fw-bold mb-3">@Model.Name</h1>
+
+                <div class="mb-3">
+                    @if (Model.StockQuantity <= 0)
+                    {
+                        <span class="badge bg-danger fs-6">Out of Stock</span>
+                    }
+                    else if (Model.StockQuantity <= Model.LowStockThreshold)
+                    {
+                        <span class="badge bg-warning text-dark fs-6">Low Stock (@Model.StockQuantity available)</span>
+                    }
+                    else
+                    {
+                        <span class="badge bg-success fs-6">In Stock (@Model.StockQuantity available)</span>
+                    }
+                </div>
+
+                <hr />
+
+                <h2 class="h6 fw-bold mb-2">Product Description</h2>
+                <p class="text-muted mb-4">
+                    @(string.IsNullOrWhiteSpace(Model.Description) ? "No description available." : Model.Description)
+                </p>
+
+                <div class="mt-auto d-flex flex-wrap gap-2">
+                    <button type="button" class="btn btn-warning fw-semibold px-4" disabled title="Quotation feature coming in the next phase">
+                        Quotation (Coming Soon)
+                    </button>
+                    <a href="/inventory" class="btn btn-outline-secondary">Back to Inventory</a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        function selectMainImage(thumbEl, src) {
+            const mainImg = document.getElementById('mainProductImage');
+            if (mainImg) {
+                mainImg.src = src;
+            }
+            document.querySelectorAll('.thumb-img').forEach(el => {
+                el.classList.remove('border-primary', 'border-2');
+            });
+            thumbEl.classList.add('border-primary', 'border-2');
+        }
+    </script>
+}

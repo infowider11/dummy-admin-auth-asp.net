@@ -62,7 +62,7 @@ public class EmailService
 
         if (!string.IsNullOrWhiteSpace(username))
         {
-            await client.AuthenticateAsync(username, password);
+            await client.AuthenticateAsync(username, password ?? string.Empty);
         }
 
         await client.SendAsync(message);

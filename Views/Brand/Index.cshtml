@@ -1,0 +1,87 @@
+@model List<AdminAuthAsp.Models.Brand>
+@{
+    Layout = "~/Views/Shared/_AdminLayout.cshtml";
+    ViewData["Title"] = "Brands";
+}
+
+<div class="card border-0 shadow-sm">
+    <div class="card-body p-4">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <div>
+                <h1 class="h4 fw-bold mb-1">Brands</h1>
+                <p class="text-muted small mb-0">Manage product brands and active status</p>
+            </div>
+            <a href="/admin/brands/create" class="btn btn-primary btn-sm fw-semibold">
+                + Add Brand
+            </a>
+        </div>
+
+        @if (TempData["SuccessMessage"] is string successMessage)
+        {
+            <div class="alert alert-success" role="alert">
+                @successMessage
+            </div>
+        }
+
+        @if (Model.Count == 0)
+        {
+            <p class="text-muted mb-0">No brands found. Click "+ Add Brand" to create one.</p>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>#</th>
+                            <th>Brand Name</th>
+                            <th>Status</th>
+                            <th>Created</th>
+                            <th class="text-end">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var brand in Model)
+                        {
+                            <tr>
+                                <td>@brand.Id</td>
+                                <td class="fw-medium">@brand.Name</td>
+                                <td>
+                                    @if (brand.IsActive)
+                                    {
+                                        <span class="badge bg-success">Active</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge bg-danger">Inactive</span>
+                                    }
+                                </td>
+                                <td class="text-muted small">@brand.CreatedAt.ToString("yyyy-MM-dd")</td>
+                                <td class="text-end">
+                                    <div class="d-inline-flex gap-2">
+                                        <a href="/admin/brands/edit/@brand.Id" class="btn btn-outline-primary btn-sm">Edit</a>
+                                        <form method="post" action="/admin/brands/toggle-status/@brand.Id" class="m-0">
+                                            @Html.AntiForgeryToken()
+                                            @if (brand.IsActive)
+                                            {
+                                                <button type="submit" class="btn btn-outline-danger btn-sm">Deactivate</button>
+                                            }
+                                            else
+                                            {
+                                                <button type="submit" class="btn btn-outline-success btn-sm">Activate</button>
+                                            }
+                                        </form>
+                                        <form method="post" action="/admin/brands/delete/@brand.Id" class="m-0" onsubmit="return confirm('Are you sure you want to delete this brand?');">
+                                            @Html.AntiForgeryToken()
+                                            <button type="submit" class="btn btn-danger btn-sm">Delete</button>
+                                        </form>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+</div>

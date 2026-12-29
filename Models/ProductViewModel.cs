@@ -34,6 +34,10 @@ public class ProductViewModel
 
     public List<SelectListItem> Categories { get; set; } = new();
 
+    public int? BrandId { get; set; }
+
+    public List<SelectListItem> Brands { get; set; } = new();
+
     public bool IsActive { get; set; } = true;
 
     public List<ProductImage> ExistingImages { get; set; } = new();
