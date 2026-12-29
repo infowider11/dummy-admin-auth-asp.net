@@ -85,7 +85,8 @@
         <aside class="user-sidebar">
             <div class="brand">User Portal</div>
             <nav class="nav flex-column">
-                <a class="nav-link active" href="/profile">My Profile</a>
+                <a class="nav-link @(ViewContext.RouteData.Values["action"]?.ToString() == "Profile" ? "active" : "")" href="/profile">My Profile</a>
+                <a class="nav-link @(ViewContext.RouteData.Values["action"]?.ToString() == "ChangePassword" ? "active" : "")" href="/change-password">Change Password</a>
             </nav>
         </aside>
 

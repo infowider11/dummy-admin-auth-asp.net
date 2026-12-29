@@ -400,6 +400,53 @@ public class UserController : Controller
         return View(model);
     }
 
+    // GET: /change-password
+    [Authorize(Roles = "User")]
+    [HttpGet("change-password")]
+    public IActionResult ChangePassword()
+    {
+        return View(new ChangePasswordViewModel());
+    }
+
+    // POST: /change-password
+    [Authorize(Roles = "User")]
+    [HttpPost("change-password")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> ChangePassword(ChangePasswordViewModel model)
+    {
+        if (!ModelState.IsValid)
+        {
+            return View(model);
+        }
+
+        var userIdClaim = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (!int.TryParse(userIdClaim, out var userId))
+        {
+            return RedirectToAction(nameof(Login));
+        }
+
+        var user = await _db.Users.FindAsync(userId);
+        if (user is null)
+        {
+            return RedirectToAction(nameof(Login));
+        }
+
+        var hasher = new PasswordHasher<User>();
+        var verifyResult = hasher.VerifyHashedPassword(user, user.PasswordHash, model.CurrentPassword);
+        if (verifyResult == PasswordVerificationResult.Failed)
+        {
+            ModelState.AddModelError(nameof(model.CurrentPassword), "Current password is incorrect.");
+            return View(model);
+        }
+
+        user.PasswordHash = hasher.HashPassword(user, model.NewPassword);
+        user.UpdatedAt = DateTime.UtcNow;
+        await _db.SaveChangesAsync();
+
+        ViewData["SuccessMessage"] = "Your password has been changed successfully.";
+        return View(new ChangePasswordViewModel());
+    }
+
     // POST: /logout
     [HttpPost("logout")]
     [ValidateAntiForgeryToken]
