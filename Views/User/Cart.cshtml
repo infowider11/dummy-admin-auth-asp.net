@@ -1,0 +1,110 @@
+@model List<AdminAuthAsp.Models.CartItem>
+@{
+    Layout = "~/Views/Shared/_UserLayout.cshtml";
+    ViewData["Title"] = "Quotation Cart";
+}
+
+<div class="card border-0 shadow-sm">
+    <div class="card-body p-4">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <div>
+                <h1 class="h4 fw-bold mb-1">Quotation Cart</h1>
+                <p class="text-muted small mb-0">Review your selected products and quantities before sending a quotation</p>
+            </div>
+            <a href="/inventory" class="btn btn-outline-primary btn-sm">Continue Browsing</a>
+        </div>
+
+        @if (TempData["SuccessMessage"] is string successMessage)
+        {
+            <div class="alert alert-success" role="alert">
+                @successMessage
+            </div>
+        }
+
+        @if (TempData["ErrorMessage"] is string errorMessage)
+        {
+            <div class="alert alert-danger" role="alert">
+                @errorMessage
+            </div>
+        }
+
+        @if (Model.Count == 0)
+        {
+            <div class="text-center py-5 text-muted">
+                <p class="mb-3">Your cart is empty.</p>
+                <a href="/inventory" class="btn btn-primary btn-sm">Browse Inventory</a>
+            </div>
+        }
+        else
+        {
+            <div class="table-responsive mb-4">
+                <table class="table align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Product</th>
+                            <th>Product ID</th>
+                            <th>Available Stock</th>
+                            <th style="width: 220px;">Quantity</th>
+                            <th class="text-end">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var item in Model)
+                        {
+                            var product = item.Product!;
+                            var mainImage = product.Images.FirstOrDefault()?.ImagePath;
+                            <tr>
+                                <td>
+                                    <div class="d-flex align-items-center gap-3">
+                                        @if (!string.IsNullOrWhiteSpace(mainImage))
+                                        {
+                                            <img src="@mainImage"
+                                                 alt="@product.Name"
+                                                 class="rounded border object-fit-cover"
+                                                 style="width: 48px; height: 48px;" />
+                                        }
+                                        <div>
+                                            <a href="/inventory/product/@product.Id" class="fw-semibold text-decoration-none text-dark">
+                                                @product.Name
+                                            </a>
+                                            <div class="text-muted small">@(product.Category?.Name ?? "General")</div>
+                                        </div>
+                                    </div>
+                                </td>
+                                <td><span class="badge bg-light text-dark border">@product.ProductCode</span></td>
+                                <td>
+                                    <span class="badge bg-info text-dark">@product.StockQuantity available</span>
+                                </td>
+                                <td>
+                                    <form method="post" action="/cart/update-quantity" class="d-flex align-items-center gap-2 m-0">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="cartItemId" value="@item.Id" />
+                                        <input type="number"
+                                               name="quantity"
+                                               value="@item.Quantity"
+                                               min="1"
+                                               class="form-control form-control-sm"
+                                               style="width: 80px;" />
+                                        <button type="submit" class="btn btn-outline-primary btn-sm">Update</button>
+                                    </form>
+                                </td>
+                                <td class="text-end">
+                                    <form method="post" action="/cart/remove/@item.Id" class="m-0">
+                                        @Html.AntiForgeryToken()
+                                        <button type="submit" class="btn btn-outline-danger btn-sm">Remove</button>
+                                    </form>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="d-flex justify-content-end">
+                <button type="button" class="btn btn-success btn-lg fw-semibold px-4" disabled title="Quotation feature coming in the next phase">
+                    Send Quotation (Coming Soon)
+                </button>
+            </div>
+        }
+    </div>
+</div>

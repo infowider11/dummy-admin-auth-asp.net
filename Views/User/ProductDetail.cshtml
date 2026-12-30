@@ -93,10 +93,31 @@
                     @(string.IsNullOrWhiteSpace(Model.Description) ? "No description available." : Model.Description)
                 </p>
 
-                <div class="mt-auto d-flex flex-wrap gap-2">
-                    <button type="button" class="btn btn-warning fw-semibold px-4" disabled title="Quotation feature coming in the next phase">
-                        Quotation (Coming Soon)
-                    </button>
+                @if (TempData["ErrorMessage"] is string errorMessage)
+                {
+                    <div class="alert alert-danger py-2 small" role="alert">
+                        @errorMessage
+                    </div>
+                }
+
+                <div class="mt-auto d-flex flex-wrap align-items-center gap-2">
+                    <form method="post" action="/cart/add" class="d-flex align-items-center gap-2 m-0">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="productId" value="@Model.Id" />
+                        <input type="number"
+                               name="quantity"
+                               value="1"
+                               min="1"
+                               max="@(Model.StockQuantity > 0 ? Model.StockQuantity : 1)"
+                               class="form-control"
+                               style="width: 85px;"
+                               @(Model.StockQuantity <= 0 ? "disabled" : "") />
+                        <button type="submit"
+                                class="btn btn-warning fw-semibold px-4"
+                                @(Model.StockQuantity <= 0 ? "disabled" : "")>
+                            Add to Cart
+                        </button>
+                    </form>
                     <a href="/inventory" class="btn btn-outline-secondary">Back to Inventory</a>
                 </div>
             </div>

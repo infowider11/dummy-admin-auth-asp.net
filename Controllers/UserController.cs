@@ -293,6 +293,185 @@ public class UserController : Controller
         return View(product);
     }
 
+    // GET: /cart
+    [Authorize(Roles = "User")]
+    [HttpGet("cart")]
+    public async Task<IActionResult> Cart()
+    {
+        var userIdClaim = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (!int.TryParse(userIdClaim, out var userId))
+        {
+            return RedirectToAction(nameof(Login));
+        }
+
+        var items = await _db.CartItems
+            .Include(c => c.Product!)
+                .ThenInclude(p => p.Images)
+            .Include(c => c.Product!)
+                .ThenInclude(p => p.Category)
+            .Where(c => c.UserId == userId)
+            .OrderByDescending(c => c.CreatedAt)
+            .ToListAsync();
+
+        return View(items);
+    }
+
+    // POST: /cart/add
+    [Authorize(Roles = "User")]
+    [HttpPost("cart/add")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> AddToCart(int productId, int quantity = 1)
+    {
+        var userIdClaim = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (!int.TryParse(userIdClaim, out var userId))
+        {
+            return RedirectToAction(nameof(Login));
+        }
+
+        var product = await _db.Products.FindAsync(productId);
+        if (product is null || !product.IsActive)
+        {
+            return NotFound();
+        }
+
+        if (product.StockQuantity <= 0)
+        {
+            TempData["ErrorMessage"] = "This product is currently out of stock.";
+            return RedirectToAction(nameof(ProductDetail), new { id = productId });
+        }
+
+        if (quantity < 1) quantity = 1;
+
+        var existingItem = await _db.CartItems
+            .FirstOrDefaultAsync(c => c.UserId == userId && c.ProductId == productId);
+
+        if (existingItem is not null)
+        {
+            var newQty = existingItem.Quantity + quantity;
+            if (newQty > product.StockQuantity)
+            {
+                TempData["ErrorMessage"] = $"Maximum available stock is {product.StockQuantity}. You already have {existingItem.Quantity} in your cart.";
+                return RedirectToAction(nameof(ProductDetail), new { id = productId });
+            }
+
+            existingItem.Quantity = newQty;
+            existingItem.UpdatedAt = DateTime.UtcNow;
+        }
+        else
+        {
+            if (quantity > product.StockQuantity)
+            {
+                TempData["ErrorMessage"] = $"Maximum available stock is {product.StockQuantity}.";
+                return RedirectToAction(nameof(ProductDetail), new { id = productId });
+            }
+
+            _db.CartItems.Add(new CartItem
+            {
+                UserId = userId,
+                ProductId = productId,
+                Quantity = quantity,
+                CreatedAt = DateTime.UtcNow,
+                UpdatedAt = DateTime.UtcNow
+            });
+        }
+
+        await _db.SaveChangesAsync();
+        TempData["SuccessMessage"] = $"'{product.Name}' added to cart.";
+        return RedirectToAction(nameof(Cart));
+    }
+
+    // POST: /cart/update-quantity
+    [Authorize(Roles = "User")]
+    [HttpPost("cart/update-quantity")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> UpdateCartQuantity(int cartItemId, int quantity)
+    {
+        var userIdClaim = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (!int.TryParse(userIdClaim, out var userId))
+        {
+            return RedirectToAction(nameof(Login));
+        }
+
+        var item = await _db.CartItems
+            .Include(c => c.Product)
+            .FirstOrDefaultAsync(c => c.Id == cartItemId && c.UserId == userId);
+
+        if (item is null || item.Product is null)
+        {
+            return RedirectToAction(nameof(Cart));
+        }
+
+        if (quantity <= 0)
+        {
+            _db.CartItems.Remove(item);
+            await _db.SaveChangesAsync();
+            TempData["SuccessMessage"] = "Item removed from cart.";
+            return RedirectToAction(nameof(Cart));
+        }
+
+        if (quantity > item.Product.StockQuantity)
+        {
+            TempData["ErrorMessage"] = $"Maximum stock reached! Only {item.Product.StockQuantity} unit(s) available for '{item.Product.Name}'.";
+            return RedirectToAction(nameof(Cart));
+        }
+
+        item.Quantity = quantity;
+        item.UpdatedAt = DateTime.UtcNow;
+        await _db.SaveChangesAsync();
+
+        TempData["SuccessMessage"] = "Cart quantity updated.";
+        return RedirectToAction(nameof(Cart));
+    }
+
+    // POST: /cart/remove/{id}
+    [Authorize(Roles = "User")]
+    [HttpPost("cart/remove/{id:int}")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> RemoveFromCart(int id)
+    {
+        var userIdClaim = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (!int.TryParse(userIdClaim, out var userId))
+        {
+            return RedirectToAction(nameof(Login));
+        }
+
+        var item = await _db.CartItems.FirstOrDefaultAsync(c => c.Id == id && c.UserId == userId);
+        if (item is not null)
+        {
+            _db.CartItems.Remove(item);
+            await _db.SaveChangesAsync();
+            TempData["SuccessMessage"] = "Item removed from cart.";
+        }
+
+        return RedirectToAction(nameof(Cart));
+    }
+
+    // POST: /cart/send-quotation
+    [Authorize(Roles = "User")]
+    [HttpPost("cart/send-quotation")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> SendQuotation()
+    {
+        var userIdClaim = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (!int.TryParse(userIdClaim, out var userId))
+        {
+            return RedirectToAction(nameof(Login));
+        }
+
+        var items = await _db.CartItems.Where(c => c.UserId == userId).ToListAsync();
+        if (items.Count == 0)
+        {
+            TempData["ErrorMessage"] = "Your cart is empty.";
+            return RedirectToAction(nameof(Cart));
+        }
+
+        _db.CartItems.RemoveRange(items);
+        await _db.SaveChangesAsync();
+
+        TempData["SuccessMessage"] = "Quotation request sent successfully! Our team will contact you soon.";
+        return RedirectToAction(nameof(Cart));
+    }
+
     // GET: /profile
     [Authorize(Roles = "User")]
     [HttpGet("profile")]
