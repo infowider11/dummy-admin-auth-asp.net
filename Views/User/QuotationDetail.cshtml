@@ -70,6 +70,20 @@
     <a href="/quotations" class="btn btn-outline-secondary btn-sm">&larr; Back to Quotations</a>
 </div>
 
+@if (TempData["SuccessMessage"] is string successMessage)
+{
+    <div class="alert alert-success" role="alert">
+        @successMessage
+    </div>
+}
+
+@if (TempData["ErrorMessage"] is string errorMessage)
+{
+    <div class="alert alert-danger" role="alert">
+        @errorMessage
+    </div>
+}
+
 <div class="row g-4">
     <!-- Vertical Amazon-Style Tracking -->
     <div class="col-lg-5">
@@ -114,6 +128,27 @@
                         </li>
                     }
                 </ul>
+
+                @if (latestStatus != "Delivered" && latestStatus != "Cancelled")
+                {
+                    <hr class="my-4" />
+                    <div class="d-flex flex-wrap gap-2">
+                        <form method="post" action="/quotations/update-status/@Model.Id" class="m-0">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="status" value="Delivered" />
+                            <button type="submit" class="btn btn-success btn-sm fw-semibold">
+                                Mark as Delivered
+                            </button>
+                        </form>
+                        <form method="post" action="/quotations/update-status/@Model.Id" class="m-0" onsubmit="return confirm('Are you sure you want to cancel this quotation?');">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="status" value="Cancelled" />
+                            <button type="submit" class="btn btn-outline-danger btn-sm fw-semibold">
+                                Cancel Quotation
+                            </button>
+                        </form>
+                    </div>
+                }
             </div>
         </div>
     </div>

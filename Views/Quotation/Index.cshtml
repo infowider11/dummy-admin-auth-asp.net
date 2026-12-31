@@ -33,13 +33,24 @@
                     @foreach (var q in Model)
                     {
                         var latestStatus = q.Statuses.OrderByDescending(s => s.CreatedAt).FirstOrDefault()?.Status ?? "Quotation Requested";
+                        var badgeClass = latestStatus switch
+                        {
+                            "Quotation Requested" => "bg-secondary",
+                            "Under Review" => "bg-info text-dark",
+                            "Quoted" => "bg-warning text-dark",
+                            "Approved" => "bg-primary",
+                            "Dispatched" => "bg-dark",
+                            "Delivered" => "bg-success",
+                            "Cancelled" => "bg-danger",
+                            _ => "bg-secondary"
+                        };
                         var userName = userNames.TryGetValue(q.CreatedBy, out var name) ? name : $"User #{q.CreatedBy}";
                         <tr>
                             <td><span class="badge bg-light text-dark border">@q.QuotationCode</span></td>
                             <td class="fw-medium">@userName</td>
                             <td class="text-muted small">@q.CreatedAt.ToString("yyyy-MM-dd HH:mm")</td>
                             <td>@q.Products.Sum(p => p.Quantity) unit(s) (@q.Products.Count item(s))</td>
-                            <td><span class="badge bg-primary">@latestStatus</span></td>
+                            <td><span class="badge @badgeClass">@latestStatus</span></td>
                             <td class="text-end">
                                 <a href="/admin/quotations/@q.Id" class="btn btn-outline-primary btn-sm">
                                     Manage

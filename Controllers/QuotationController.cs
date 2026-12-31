@@ -64,8 +64,10 @@ public class QuotationController : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> UpdateStatus(int id, string status)
     {
-        if (string.IsNullOrWhiteSpace(status))
+        var allowedStatuses = new[] { "Quotation Requested", "Under Review", "Quoted", "Approved", "Dispatched", "Delivered", "Cancelled" };
+        if (string.IsNullOrWhiteSpace(status) || !allowedStatuses.Contains(status.Trim()))
         {
+            TempData["ErrorMessage"] = "Invalid quotation status.";
             return RedirectToAction(nameof(Detail), new { id });
         }
 

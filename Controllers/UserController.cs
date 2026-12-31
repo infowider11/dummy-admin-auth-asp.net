@@ -589,6 +589,58 @@ public class UserController : Controller
         return View(quotation);
     }
 
+    // POST: /quotations/update-status/{id}
+    [Authorize(Roles = "User")]
+    [HttpPost("quotations/update-status/{id:int}")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> UpdateQuotationStatus(int id, string status)
+    {
+        var userIdClaim = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (!int.TryParse(userIdClaim, out var userId))
+        {
+            return RedirectToAction(nameof(Login));
+        }
+
+        var allowedUserStatuses = new[] { "Delivered", "Cancelled" };
+        if (string.IsNullOrWhiteSpace(status) || !allowedUserStatuses.Contains(status.Trim()))
+        {
+            TempData["ErrorMessage"] = "Invalid status update.";
+            return RedirectToAction(nameof(QuotationDetail), new { id });
+        }
+
+        var quotation = await _db.Quotations
+            .FirstOrDefaultAsync(q => q.Id == id && q.CreatedBy == userId);
+
+        if (quotation is null)
+        {
+            return NotFound();
+        }
+
+        var trimmedStatus = status.Trim();
+        _db.QuotationStatuses.Add(new QuotationStatus
+        {
+            QuotationId = quotation.Id,
+            Status = trimmedStatus,
+            CreatedBy = userId,
+            CreatedAt = DateTime.UtcNow
+        });
+
+        _db.Notifications.Add(new Notification
+        {
+            RecipientRole = "Admin",
+            UserId = null,
+            QuotationId = quotation.Id,
+            Message = $"User marked quotation {quotation.QuotationCode} as '{trimmedStatus}'.",
+            IsRead = false,
+            CreatedAt = DateTime.UtcNow
+        });
+
+        await _db.SaveChangesAsync();
+
+        TempData["SuccessMessage"] = $"Quotation status updated to '{trimmedStatus}'.";
+        return RedirectToAction(nameof(QuotationDetail), new { id });
+    }
+
     // GET: /notifications/open/{id}
     [Authorize(Roles = "User")]
     [HttpGet("notifications/open/{id:int}")]

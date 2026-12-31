@@ -46,6 +46,13 @@ public class CategoryController : Controller
             return View(model);
         }
 
+        var normalizedName = model.Name.Trim().ToLower();
+        if (await _db.Categories.AnyAsync(c => c.Name.ToLower() == normalizedName))
+        {
+            ModelState.AddModelError(nameof(model.Name), "This category name already exists.");
+            return View(model);
+        }
+
         var imagePath = await SaveCategoryImageAsync(model.Image);
         if (!ModelState.IsValid)
         {
@@ -106,6 +113,20 @@ public class CategoryController : Controller
 
         if (!ModelState.IsValid)
         {
+            return View(model);
+        }
+
+        var normalizedEditName = model.Name.Trim().ToLower();
+        if (await _db.Categories.AnyAsync(c => c.Id != id && c.Name.ToLower() == normalizedEditName))
+        {
+            ModelState.AddModelError(nameof(model.Name), "This category name already exists.");
+            return View(model);
+        }
+
+        var normalizedName = model.Name.Trim().ToLower();
+        if (await _db.Categories.AnyAsync(c => c.Name.ToLower() == normalizedName))
+        {
+            ModelState.AddModelError(nameof(model.Name), "This category name already exists.");
             return View(model);
         }
 
