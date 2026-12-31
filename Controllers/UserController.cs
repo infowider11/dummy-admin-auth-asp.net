@@ -458,18 +458,160 @@ public class UserController : Controller
             return RedirectToAction(nameof(Login));
         }
 
-        var items = await _db.CartItems.Where(c => c.UserId == userId).ToListAsync();
+        var items = await _db.CartItems
+            .Include(c => c.Product)
+            .Where(c => c.UserId == userId)
+            .ToListAsync();
+
         if (items.Count == 0)
         {
             TempData["ErrorMessage"] = "Your cart is empty.";
             return RedirectToAction(nameof(Cart));
         }
 
+        var quotation = new Quotation
+        {
+            QuotationCode = $"QT-{Guid.NewGuid().ToString("N")[..8].ToUpperInvariant()}",
+            CreatedBy = userId,
+            CreatedAt = DateTime.UtcNow,
+            Products = items
+                .Where(i => i.Product != null)
+                .Select(i => new QuotationProduct
+                {
+                    ProductId = i.ProductId,
+                    Quantity = i.Quantity,
+                    Price = i.Product!.Price
+                }).ToList(),
+            Statuses = new List<QuotationStatus>
+            {
+                new()
+                {
+                    Status = "Quotation Requested",
+                    CreatedBy = userId,
+                    CreatedAt = DateTime.UtcNow
+                }
+            }
+        };
+
+        _db.Quotations.Add(quotation);
         _db.CartItems.RemoveRange(items);
         await _db.SaveChangesAsync();
 
-        TempData["SuccessMessage"] = "Quotation request sent successfully! Our team will contact you soon.";
-        return RedirectToAction(nameof(Cart));
+        var user = await _db.Users.FindAsync(userId);
+        _db.Notifications.Add(new Notification
+        {
+            RecipientRole = "Admin",
+            UserId = null,
+            QuotationId = quotation.Id,
+            Message = $"New quotation {quotation.QuotationCode} from {user?.FullName ?? "a user"}.",
+            IsRead = false,
+            CreatedAt = DateTime.UtcNow
+        });
+        await _db.SaveChangesAsync();
+
+        try
+        {
+            var adminEmail = await _db.Admins.Select(a => a.Email).FirstOrDefaultAsync();
+            if (!string.IsNullOrWhiteSpace(adminEmail))
+            {
+                await _emailService.SendAdminQuotationNotificationAsync(
+                    adminEmail,
+                    quotation.QuotationCode,
+                    user?.FullName ?? "A user",
+                    quotation.Products.Count);
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "SendQuotation: Failed to send admin notification for {QuotationCode}", quotation.QuotationCode);
+        }
+
+        TempData["SuccessMessage"] = $"Quotation {quotation.QuotationCode} sent successfully!";
+        return RedirectToAction(nameof(Quotations));
+    }
+
+    // GET: /quotations
+    [Authorize(Roles = "User")]
+    [HttpGet("quotations")]
+    public async Task<IActionResult> Quotations(string? status)
+    {
+        var userIdClaim = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (!int.TryParse(userIdClaim, out var userId))
+        {
+            return RedirectToAction(nameof(Login));
+        }
+
+        var quotations = await _db.Quotations
+            .Include(q => q.Statuses)
+            .Include(q => q.Products)
+            .Where(q => q.CreatedBy == userId)
+            .OrderByDescending(q => q.CreatedAt)
+            .ToListAsync();
+
+        if (!string.IsNullOrWhiteSpace(status))
+        {
+            quotations = quotations
+                .Where(q =>
+                {
+                    var latest = q.Statuses.OrderByDescending(s => s.CreatedAt).FirstOrDefault()?.Status ?? "Quotation Requested";
+                    return latest.Equals(status, StringComparison.OrdinalIgnoreCase);
+                })
+                .ToList();
+        }
+
+        ViewData["SelectedStatus"] = status;
+        return View(quotations);
+    }
+
+    // GET: /quotations/{id}
+    [Authorize(Roles = "User")]
+    [HttpGet("quotations/{id:int}")]
+    public async Task<IActionResult> QuotationDetail(int id)
+    {
+        var userIdClaim = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (!int.TryParse(userIdClaim, out var userId))
+        {
+            return RedirectToAction(nameof(Login));
+        }
+
+        var quotation = await _db.Quotations
+            .Include(q => q.Statuses.OrderBy(s => s.CreatedAt))
+            .Include(q => q.Products)
+                .ThenInclude(qp => qp.Product!)
+                    .ThenInclude(p => p.Images)
+            .FirstOrDefaultAsync(q => q.Id == id && q.CreatedBy == userId);
+
+        if (quotation is null)
+        {
+            return NotFound();
+        }
+
+        return View(quotation);
+    }
+
+    // GET: /notifications/open/{id}
+    [Authorize(Roles = "User")]
+    [HttpGet("notifications/open/{id:int}")]
+    public async Task<IActionResult> OpenNotification(int id)
+    {
+        var userIdClaim = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (!int.TryParse(userIdClaim, out var userId))
+        {
+            return RedirectToAction(nameof(Login));
+        }
+
+        var notification = await _db.Notifications
+            .FirstOrDefaultAsync(n => n.Id == id && n.RecipientRole == "User" && n.UserId == userId);
+
+        if (notification is null)
+        {
+            return RedirectToAction(nameof(Quotations));
+        }
+
+        notification.IsRead = true;
+        await _db.SaveChangesAsync();
+
+        return RedirectToAction(nameof(QuotationDetail), new { id = notification.QuotationId });
     }
 
     // GET: /profile

@@ -16,4 +16,8 @@ public class AppDbContext : DbContext
     public DbSet<Product> Products => Set<Product>();
     public DbSet<ProductImage> ProductImages => Set<ProductImage>();
     public DbSet<CartItem> CartItems => Set<CartItem>();
+    public DbSet<Quotation> Quotations => Set<Quotation>();
+    public DbSet<QuotationStatus> QuotationStatuses => Set<QuotationStatus>();
+    public DbSet<QuotationProduct> QuotationProducts => Set<QuotationProduct>();
+    public DbSet<Notification> Notifications => Set<Notification>();
 }

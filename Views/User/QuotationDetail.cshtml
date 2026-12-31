@@ -1,0 +1,159 @@
+@model AdminAuthAsp.Models.Quotation
+@{
+    Layout = "~/Views/Shared/_UserLayout.cshtml";
+    ViewData["Title"] = $"Track {Model.QuotationCode}";
+
+    var steps = new[] { "Quotation Requested", "Under Review", "Quoted", "Approved", "Dispatched", "Delivered" };
+    var latestStatus = Model.Statuses.OrderByDescending(s => s.CreatedAt).FirstOrDefault()?.Status ?? "Quotation Requested";
+    var currentStepIndex = Array.IndexOf(steps, latestStatus);
+}
+
+<style>
+    .timeline {
+        position: relative;
+        padding-left: 2rem;
+        margin: 0;
+        list-style: none;
+    }
+
+    .timeline::before {
+        content: "";
+        position: absolute;
+        left: 11px;
+        top: 6px;
+        bottom: 6px;
+        width: 2px;
+        background: #e2e8f0;
+    }
+
+    .timeline-item {
+        position: relative;
+        padding-bottom: 1.5rem;
+    }
+
+    .timeline-item:last-child {
+        padding-bottom: 0;
+    }
+
+    .timeline-dot {
+        position: absolute;
+        left: -2rem;
+        top: 2px;
+        width: 24px;
+        height: 24px;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 0.75rem;
+        font-weight: 700;
+        border: 2px solid #cbd5e1;
+        background: #ffffff;
+        color: #64748b;
+    }
+
+    .timeline-item.completed .timeline-dot {
+        background: #198754;
+        border-color: #198754;
+        color: #ffffff;
+    }
+
+    .timeline-item.current .timeline-dot {
+        background: #0d6efd;
+        border-color: #0d6efd;
+        color: #ffffff;
+        box-shadow: 0 0 0 4px rgba(13, 110, 253, 0.2);
+    }
+</style>
+
+<div class="mb-3">
+    <a href="/quotations" class="btn btn-outline-secondary btn-sm">&larr; Back to Quotations</a>
+</div>
+
+<div class="row g-4">
+    <!-- Vertical Amazon-Style Tracking -->
+    <div class="col-lg-5">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-body p-4">
+                <div class="d-flex justify-content-between align-items-start mb-4">
+                    <div>
+                        <h1 class="h5 fw-bold mb-1">Quotation @Model.QuotationCode</h1>
+                        <p class="text-muted small mb-0">Submitted on @Model.CreatedAt.ToString("yyyy-MM-dd HH:mm")</p>
+                    </div>
+                    <span class="badge bg-primary">@latestStatus</span>
+                </div>
+
+                <ul class="timeline">
+                    @for (var i = 0; i < steps.Length; i++)
+                    {
+                        var stepName = steps[i];
+                        var matchedEntry = Model.Statuses
+                            .Where(s => s.Status.Equals(stepName, StringComparison.OrdinalIgnoreCase))
+                            .OrderByDescending(s => s.CreatedAt)
+                            .FirstOrDefault();
+
+                        var isCurrent = currentStepIndex == i;
+                        var isCompleted = currentStepIndex > i || (matchedEntry is not null && !isCurrent);
+                        var itemClass = isCurrent ? "current" : (isCompleted ? "completed" : "");
+
+                        <li class="timeline-item @itemClass">
+                            <span class="timeline-dot">
+                                @(isCompleted || isCurrent ? "✓" : (i + 1).ToString())
+                            </span>
+                            <div class="fw-semibold @(isCompleted || isCurrent ? "text-dark" : "text-muted")">
+                                @stepName
+                            </div>
+                            @if (matchedEntry is not null)
+                            {
+                                <div class="text-muted small">@matchedEntry.CreatedAt.ToString("MMM dd, yyyy HH:mm")</div>
+                            }
+                            else
+                            {
+                                <div class="text-muted small">Pending</div>
+                            }
+                        </li>
+                    }
+                </ul>
+            </div>
+        </div>
+    </div>
+
+    <!-- Requested Products -->
+    <div class="col-lg-7">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-body p-4">
+                <h2 class="h5 fw-bold mb-3">Requested Products</h2>
+                <div class="table-responsive">
+                    <table class="table align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Product</th>
+                                <th>Product ID</th>
+                                <th>Quantity</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var item in Model.Products)
+                            {
+                                var img = item.Product?.Images.FirstOrDefault()?.ImagePath;
+                                <tr>
+                                    <td>
+                                        <div class="d-flex align-items-center gap-3">
+                                            @if (!string.IsNullOrWhiteSpace(img))
+                                            {
+                                                <img src="@img" alt="@item.Product?.Name" class="rounded border object-fit-cover" style="width: 44px; height: 44px;" />
+                                            }
+                                            <span class="fw-medium">@(item.Product?.Name ?? "Product")</span>
+                                        </div>
+                                    </td>
+                                    <td><span class="badge bg-light text-dark border">@(item.Product?.ProductCode ?? "-")</span></td>
+                                    <td class="fw-semibold">@item.Quantity</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

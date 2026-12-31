@@ -31,6 +31,14 @@ public class EmailService
             $"Welcome! Click the link below to verify your email address (valid for 24 hours):\n\n{verificationLink}");
     }
 
+    public async Task SendAdminQuotationNotificationAsync(string adminEmail, string quotationCode, string userName, int itemCount)
+    {
+        await SendEmailAsync(
+            adminEmail,
+            $"New Quotation Request: {quotationCode}",
+            $"A new quotation ({quotationCode}) has been submitted by {userName} with {itemCount} item(s). Please review it in the Admin panel.");
+    }
+
     private async Task SendEmailAsync(string toEmail, string subject, string body)
     {
         var host = _config["EmailSettings:Host"];

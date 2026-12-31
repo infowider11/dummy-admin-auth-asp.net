@@ -16,7 +16,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261230094222_AddCartItemsTable";
+    public override string LastMigrationId => "20261231062854_AddNotificationsTable";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -157,6 +157,41 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("Categories");
             });
 
+        modelBuilder.Entity("AdminAuthAsp.Models.Notification", b =>
+            {
+                var id = b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("int");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("datetime2");
+
+                b.Property<bool>("IsRead")
+                    .HasColumnType("bit");
+
+                b.Property<string>("Message")
+                    .IsRequired()
+                    .HasMaxLength(255)
+                    .HasColumnType("nvarchar(255)");
+
+                b.Property<int>("QuotationId")
+                    .HasColumnType("int");
+
+                b.Property<string>("RecipientRole")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("nvarchar(20)");
+
+                b.Property<int?>("UserId")
+                    .HasColumnType("int");
+
+                b.HasKey("Id");
+
+                b.ToTable("Notifications");
+            });
+
         modelBuilder.Entity("AdminAuthAsp.Models.Product", b =>
             {
                 var id = b.Property<int>("Id")
@@ -243,6 +278,93 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("ProductId");
 
                 b.ToTable("ProductImages");
+            });
+
+        modelBuilder.Entity("AdminAuthAsp.Models.Quotation", b =>
+            {
+                var id = b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("int");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("datetime2");
+
+                b.Property<int>("CreatedBy")
+                    .HasColumnType("int");
+
+                b.Property<string>("QuotationCode")
+                    .IsRequired()
+                    .HasMaxLength(50)
+                    .HasColumnType("nvarchar(50)");
+
+                b.Property<int?>("UserId")
+                    .HasColumnType("int");
+
+                b.HasKey("Id");
+
+                b.HasIndex("UserId");
+
+                b.ToTable("Quotations");
+            });
+
+        modelBuilder.Entity("AdminAuthAsp.Models.QuotationProduct", b =>
+            {
+                var id = b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("int");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<decimal>("Price")
+                    .HasColumnType("decimal(18,2)");
+
+                b.Property<int>("ProductId")
+                    .HasColumnType("int");
+
+                b.Property<int>("Quantity")
+                    .HasColumnType("int");
+
+                b.Property<int>("QuotationId")
+                    .HasColumnType("int");
+
+                b.HasKey("Id");
+
+                b.HasIndex("ProductId");
+
+                b.HasIndex("QuotationId");
+
+                b.ToTable("QuotationProducts");
+            });
+
+        modelBuilder.Entity("AdminAuthAsp.Models.QuotationStatus", b =>
+            {
+                var id = b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("int");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("datetime2");
+
+                b.Property<int>("CreatedBy")
+                    .HasColumnType("int");
+
+                b.Property<int>("QuotationId")
+                    .HasColumnType("int");
+
+                b.Property<string>("Status")
+                    .IsRequired()
+                    .HasMaxLength(50)
+                    .HasColumnType("nvarchar(50)");
+
+                b.HasKey("Id");
+
+                b.HasIndex("QuotationId");
+
+                b.ToTable("QuotationStatuses");
             });
 
         modelBuilder.Entity("AdminAuthAsp.Models.User", b =>
@@ -353,9 +475,55 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Product");
             });
 
+        modelBuilder.Entity("AdminAuthAsp.Models.Quotation", b =>
+            {
+                b.HasOne("AdminAuthAsp.Models.User", "User")
+                    .WithMany()
+                    .HasForeignKey("UserId");
+
+                b.Navigation("User");
+            });
+
+        modelBuilder.Entity("AdminAuthAsp.Models.QuotationProduct", b =>
+            {
+                b.HasOne("AdminAuthAsp.Models.Product", "Product")
+                    .WithMany()
+                    .HasForeignKey("ProductId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.HasOne("AdminAuthAsp.Models.Quotation", "Quotation")
+                    .WithMany("Products")
+                    .HasForeignKey("QuotationId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.Navigation("Product");
+
+                b.Navigation("Quotation");
+            });
+
+        modelBuilder.Entity("AdminAuthAsp.Models.QuotationStatus", b =>
+            {
+                b.HasOne("AdminAuthAsp.Models.Quotation", "Quotation")
+                    .WithMany("Statuses")
+                    .HasForeignKey("QuotationId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.Navigation("Quotation");
+            });
+
         modelBuilder.Entity("AdminAuthAsp.Models.Product", b =>
             {
                 b.Navigation("Images");
+            });
+
+        modelBuilder.Entity("AdminAuthAsp.Models.Quotation", b =>
+            {
+                b.Navigation("Products");
+
+                b.Navigation("Statuses");
             });
 #pragma warning restore 612, 618
     }
