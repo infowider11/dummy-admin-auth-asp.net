@@ -177,7 +177,8 @@ public class UserController : Controller
             new(ClaimTypes.Name, user.FullName),
             new(ClaimTypes.Email, user.Email),
             new(ClaimTypes.Role, "User"),
-            new("ProfileImage", user.ProfileImagePath ?? string.Empty)
+            new("ProfileImage", user.ProfileImagePath ?? string.Empty),
+            new("TimeZoneId", user.TimeZoneId ?? "UTC")
         };
 
         var identity = new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme);
@@ -688,7 +689,9 @@ public class UserController : Controller
             FullName = user.FullName,
             Email = user.Email,
             ContactNumber = user.ContactNumber ?? string.Empty,
-            ExistingProfileImagePath = user.ProfileImagePath
+            ExistingProfileImagePath = user.ProfileImagePath,
+            TimeZoneId = user.TimeZoneId,
+            TimeZones = TimeZoneHelper.GetTimeZoneList()
         };
 
         return View(model);
@@ -714,6 +717,7 @@ public class UserController : Controller
 
         model.Email = user.Email;
         model.ExistingProfileImagePath = user.ProfileImagePath;
+        model.TimeZones = TimeZoneHelper.GetTimeZoneList();
 
         if (!ModelState.IsValid)
         {
@@ -755,7 +759,8 @@ public class UserController : Controller
             new(ClaimTypes.Name, user.FullName),
             new(ClaimTypes.Email, user.Email),
             new(ClaimTypes.Role, "User"),
-            new("ProfileImage", user.ProfileImagePath ?? string.Empty)
+            new("ProfileImage", user.ProfileImagePath ?? string.Empty),
+            new("TimeZoneId", user.TimeZoneId ?? "UTC")
         };
         var identity = new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme);
         await HttpContext.SignInAsync(

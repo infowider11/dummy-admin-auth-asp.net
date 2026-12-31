@@ -1,0 +1,43 @@
+@using Microsoft.AspNetCore.Mvc.Rendering
+@{
+    Layout = "~/Views/Shared/_AdminLayout.cshtml";
+    ViewData["Title"] = "Settings";
+    var timeZoneId = ViewData["TimeZoneId"] as string ?? "UTC";
+    var timeZones = ViewData["TimeZones"] as List<SelectListItem> ?? new List<SelectListItem>();
+}
+
+<div class="row">
+    <div class="col-lg-6">
+        <div class="card border-0 shadow-sm">
+            <div class="card-body p-4">
+                <h1 class="h4 fw-bold mb-1">Admin Settings</h1>
+                <p class="text-muted small mb-4">Configure your preferred time zone for viewing dates and times</p>
+
+                @if (TempData["SuccessMessage"] is string successMessage)
+                {
+                    <div class="alert alert-success" role="alert">
+                        @successMessage
+                    </div>
+                }
+
+                <form method="post" action="/admin/settings">
+                    @Html.AntiForgeryToken()
+
+                    <div class="mb-4">
+                        <label for="timeZoneId" class="form-label fw-medium">Time Zone</label>
+                        <select id="timeZoneId" name="timeZoneId" class="form-select">
+                            @foreach (var tz in timeZones)
+                            {
+                                <option value="@tz.Value" selected="@(tz.Value == timeZoneId)">@tz.Text</option>
+                            }
+                        </select>
+                    </div>
+
+                    <button type="submit" class="btn btn-primary fw-semibold px-4">
+                        Save Settings
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>

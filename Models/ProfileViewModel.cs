@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc.Rendering;
 
 namespace AdminAuthAsp.Models;
 
@@ -19,4 +20,9 @@ public class ProfileViewModel
     public string? ExistingProfileImagePath { get; set; }
 
     public IFormFile? ProfileImage { get; set; }
+
+    [Required]
+    public string TimeZoneId { get; set; } = "UTC";
+
+    public List<SelectListItem> TimeZones { get; set; } = new();
 }

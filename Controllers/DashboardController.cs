@@ -1,4 +1,8 @@
+using System.Security.Claims;
 using AdminAuthAsp.Data;
+using AdminAuthAsp.Services;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -48,5 +52,51 @@ public class DashboardController : Controller
         }
 
         return RedirectToAction(nameof(Users));
+    }
+
+    [HttpGet("admin/settings")]
+    public async Task<IActionResult> Settings()
+    {
+        var adminIdClaim = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        int.TryParse(adminIdClaim, out var adminId);
+        var admin = await _db.Admins.FindAsync(adminId);
+
+        ViewData["TimeZoneId"] = admin?.TimeZoneId ?? "UTC";
+        ViewData["TimeZones"] = TimeZoneHelper.GetTimeZoneList();
+        return View();
+    }
+
+    [HttpPost("admin/settings")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Settings(string timeZoneId)
+    {
+        var adminIdClaim = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (int.TryParse(adminIdClaim, out var adminId))
+        {
+            var admin = await _db.Admins.FindAsync(adminId);
+            if (admin is not null)
+            {
+                admin.TimeZoneId = string.IsNullOrWhiteSpace(timeZoneId) ? "UTC" : timeZoneId;
+                admin.UpdatedAt = DateTime.UtcNow;
+                await _db.SaveChangesAsync();
+
+                var claims = new List<Claim>
+                {
+                    new(ClaimTypes.NameIdentifier, admin.Id.ToString()),
+                    new(ClaimTypes.Name, admin.UserName),
+                    new(ClaimTypes.Email, admin.Email),
+                    new(ClaimTypes.Role, "Admin"),
+                    new("TimeZoneId", admin.TimeZoneId)
+                };
+                var identity = new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme);
+                await HttpContext.SignInAsync(
+                    CookieAuthenticationDefaults.AuthenticationScheme,
+                    new ClaimsPrincipal(identity));
+
+                TempData["SuccessMessage"] = "Time zone updated successfully.";
+            }
+        }
+
+        return RedirectToAction(nameof(Settings));
     }
 }

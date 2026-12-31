@@ -48,7 +48,7 @@
                         <tr>
                             <td><span class="badge bg-light text-dark border">@q.QuotationCode</span></td>
                             <td class="fw-medium">@userName</td>
-                            <td class="text-muted small">@q.CreatedAt.ToString("yyyy-MM-dd HH:mm")</td>
+                            <td class="text-muted small">@AdminAuthAsp.Services.TimeZoneHelper.FormatDateTime(q.CreatedAt, User.FindFirst("TimeZoneId")?.Value)</td>
                             <td>@q.Products.Sum(p => p.Quantity) unit(s) (@q.Products.Count item(s))</td>
                             <td><span class="badge @badgeClass">@latestStatus</span></td>
                             <td class="text-end">

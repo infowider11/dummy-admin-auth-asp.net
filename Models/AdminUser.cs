@@ -19,6 +19,9 @@ public class AdminUser
 
     public bool EmailVerified { get; set; } = false;
 
+    [MaxLength(100)]
+    public string TimeZoneId { get; set; } = "UTC";
+
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;

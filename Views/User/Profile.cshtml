@@ -56,10 +56,16 @@
                         <input asp-for="Email" class="form-control" readonly />
                     </div>
 
-                    <div class="mb-4">
+                    <div class="mb-3">
                         <label asp-for="ContactNumber" class="form-label fw-medium">Mobile Number</label>
                         <input asp-for="ContactNumber" class="form-control" placeholder="+1 555 123 4567" />
                         <span asp-validation-for="ContactNumber" class="text-danger small"></span>
+                    </div>
+
+                    <div class="mb-4">
+                        <label asp-for="TimeZoneId" class="form-label fw-medium">Time Zone</label>
+                        <select asp-for="TimeZoneId" asp-items="Model.TimeZones" class="form-select"></select>
+                        <span asp-validation-for="TimeZoneId" class="text-danger small"></span>
                     </div>
 
                     <button type="submit" class="btn btn-primary fw-semibold px-4">

@@ -96,6 +96,7 @@
                 <a class="nav-link @(ViewContext.RouteData.Values["controller"]?.ToString() == "Product" ? "active" : "")" href="/admin/products">Products</a>
                 <a class="nav-link @(ViewContext.RouteData.Values["controller"]?.ToString() == "Inventory" ? "active" : "")" href="/admin/inventory">Inventory</a>
                 <a class="nav-link @(ViewContext.RouteData.Values["controller"]?.ToString() == "Quotation" ? "active" : "")" href="/admin/quotations">Quotations</a>
+                <a class="nav-link @(ViewContext.RouteData.Values["controller"]?.ToString() == "Dashboard" && ViewContext.RouteData.Values["action"]?.ToString() == "Settings" ? "active" : "")" href="/admin/settings">Settings</a>
             </nav>
         </aside>
 
@@ -138,7 +139,7 @@
                                     <li>
                                         <a class="dropdown-item small py-2 @(n.IsRead ? "text-muted" : "fw-semibold bg-light")" href="/admin/notifications/open/@n.Id">
                                             <div>@n.Message</div>
-                                            <div class="text-muted" style="font-size: 0.72rem;">@n.CreatedAt.ToString("MMM dd, HH:mm")</div>
+                                            <div class="text-muted" style="font-size: 0.72rem;">@AdminAuthAsp.Services.TimeZoneHelper.FormatDateTime(n.CreatedAt, User.FindFirst("TimeZoneId")?.Value, "MMM dd, HH:mm")</div>
                                         </a>
                                     </li>
                                 }

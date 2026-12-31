@@ -64,7 +64,8 @@ public class AuthController : Controller
             new(ClaimTypes.NameIdentifier, admin.Id.ToString()),
             new(ClaimTypes.Name, admin.UserName),
             new(ClaimTypes.Email, admin.Email),
-            new(ClaimTypes.Role, "Admin")
+            new(ClaimTypes.Role, "Admin"),
+            new("TimeZoneId", admin.TimeZoneId ?? "UTC")
         };
 
         var identity = new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme);
